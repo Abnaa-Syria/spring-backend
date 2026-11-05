@@ -48,385 +48,385 @@
 
 */
 -- DropForeignKey
-ALTER TABLE `address` DROP FOREIGN KEY `Address_createdById_fkey`;
+ALTER TABLE `Address` DROP FOREIGN KEY `Address_createdById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `address` DROP FOREIGN KEY `Address_customerId_fkey`;
+ALTER TABLE `Address` DROP FOREIGN KEY `Address_customerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `address` DROP FOREIGN KEY `Address_replacedById_fkey`;
+ALTER TABLE `Address` DROP FOREIGN KEY `Address_replacedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `auditlog` DROP FOREIGN KEY `AuditLog_actorId_fkey`;
+ALTER TABLE `AuditLog` DROP FOREIGN KEY `AuditLog_actorId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cart` DROP FOREIGN KEY `Cart_customerId_fkey`;
+ALTER TABLE `Cart` DROP FOREIGN KEY `Cart_customerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cartitem` DROP FOREIGN KEY `CartItem_cartId_fkey`;
+ALTER TABLE `CartItem` DROP FOREIGN KEY `CartItem_cartId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cartitem` DROP FOREIGN KEY `CartItem_productId_fkey`;
+ALTER TABLE `CartItem` DROP FOREIGN KEY `CartItem_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cashhandover` DROP FOREIGN KEY `CashHandover_reviewedById_fkey`;
+ALTER TABLE `CashHandover` DROP FOREIGN KEY `CashHandover_reviewedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cashhandover` DROP FOREIGN KEY `CashHandover_technicianId_fkey`;
+ALTER TABLE `CashHandover` DROP FOREIGN KEY `CashHandover_technicianId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cashledgerentry` DROP FOREIGN KEY `CashLedgerEntry_createdById_fkey`;
+ALTER TABLE `CashLedgerEntry` DROP FOREIGN KEY `CashLedgerEntry_createdById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cashledgerentry` DROP FOREIGN KEY `CashLedgerEntry_handoverId_fkey`;
+ALTER TABLE `CashLedgerEntry` DROP FOREIGN KEY `CashLedgerEntry_handoverId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cashledgerentry` DROP FOREIGN KEY `CashLedgerEntry_paymentId_fkey`;
+ALTER TABLE `CashLedgerEntry` DROP FOREIGN KEY `CashLedgerEntry_paymentId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `cashledgerentry` DROP FOREIGN KEY `CashLedgerEntry_technicianId_fkey`;
+ALTER TABLE `CashLedgerEntry` DROP FOREIGN KEY `CashLedgerEntry_technicianId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `customer` DROP FOREIGN KEY `Customer_userId_fkey`;
+ALTER TABLE `Customer` DROP FOREIGN KEY `Customer_userId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `customerdevice` DROP FOREIGN KEY `CustomerDevice_addressId_fkey`;
+ALTER TABLE `CustomerDevice` DROP FOREIGN KEY `CustomerDevice_addressId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `customerdevice` DROP FOREIGN KEY `CustomerDevice_customerId_fkey`;
+ALTER TABLE `CustomerDevice` DROP FOREIGN KEY `CustomerDevice_customerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `customerdevice` DROP FOREIGN KEY `CustomerDevice_productId_fkey`;
+ALTER TABLE `CustomerDevice` DROP FOREIGN KEY `CustomerDevice_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `devicecartridge` DROP FOREIGN KEY `DeviceCartridge_deviceId_fkey`;
+ALTER TABLE `DeviceCartridge` DROP FOREIGN KEY `DeviceCartridge_deviceId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `devicecartridge` DROP FOREIGN KEY `DeviceCartridge_maintenanceRecordId_fkey`;
+ALTER TABLE `DeviceCartridge` DROP FOREIGN KEY `DeviceCartridge_maintenanceRecordId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `devicecartridge` DROP FOREIGN KEY `DeviceCartridge_productId_fkey`;
+ALTER TABLE `DeviceCartridge` DROP FOREIGN KEY `DeviceCartridge_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `favorite` DROP FOREIGN KEY `Favorite_customerId_fkey`;
+ALTER TABLE `Favorite` DROP FOREIGN KEY `Favorite_customerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `favorite` DROP FOREIGN KEY `Favorite_productId_fkey`;
+ALTER TABLE `Favorite` DROP FOREIGN KEY `Favorite_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `invoice` DROP FOREIGN KEY `Invoice_customerId_fkey`;
+ALTER TABLE `Invoice` DROP FOREIGN KEY `Invoice_customerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `invoice` DROP FOREIGN KEY `Invoice_issuedById_fkey`;
+ALTER TABLE `Invoice` DROP FOREIGN KEY `Invoice_issuedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `invoice` DROP FOREIGN KEY `Invoice_orderId_fkey`;
+ALTER TABLE `Invoice` DROP FOREIGN KEY `Invoice_orderId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `invoice` DROP FOREIGN KEY `Invoice_serviceRequestId_fkey`;
+ALTER TABLE `Invoice` DROP FOREIGN KEY `Invoice_serviceRequestId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `invoice` DROP FOREIGN KEY `Invoice_technicianId_fkey`;
+ALTER TABLE `Invoice` DROP FOREIGN KEY `Invoice_technicianId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `invoice` DROP FOREIGN KEY `Invoice_voidedById_fkey`;
+ALTER TABLE `Invoice` DROP FOREIGN KEY `Invoice_voidedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `invoiceitem` DROP FOREIGN KEY `InvoiceItem_invoiceId_fkey`;
+ALTER TABLE `InvoiceItem` DROP FOREIGN KEY `InvoiceItem_invoiceId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `invoiceitem` DROP FOREIGN KEY `InvoiceItem_productId_fkey`;
+ALTER TABLE `InvoiceItem` DROP FOREIGN KEY `InvoiceItem_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `lead` DROP FOREIGN KEY `Lead_assigneeId_fkey`;
+ALTER TABLE `Lead` DROP FOREIGN KEY `Lead_assigneeId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `lead` DROP FOREIGN KEY `Lead_orderId_fkey`;
+ALTER TABLE `Lead` DROP FOREIGN KEY `Lead_orderId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `lead` DROP FOREIGN KEY `Lead_productId_fkey`;
+ALTER TABLE `Lead` DROP FOREIGN KEY `Lead_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `lead` DROP FOREIGN KEY `Lead_referrerId_fkey`;
+ALTER TABLE `Lead` DROP FOREIGN KEY `Lead_referrerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `loyaltytransaction` DROP FOREIGN KEY `LoyaltyTransaction_customerId_fkey`;
+ALTER TABLE `LoyaltyTransaction` DROP FOREIGN KEY `LoyaltyTransaction_customerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `loyaltytransaction` DROP FOREIGN KEY `LoyaltyTransaction_orderId_fkey`;
+ALTER TABLE `LoyaltyTransaction` DROP FOREIGN KEY `LoyaltyTransaction_orderId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `maintenancerecord` DROP FOREIGN KEY `MaintenanceRecord_deviceId_fkey`;
+ALTER TABLE `MaintenanceRecord` DROP FOREIGN KEY `MaintenanceRecord_deviceId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `maintenancerecord` DROP FOREIGN KEY `MaintenanceRecord_serviceRequestId_fkey`;
+ALTER TABLE `MaintenanceRecord` DROP FOREIGN KEY `MaintenanceRecord_serviceRequestId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `maintenancerecord` DROP FOREIGN KEY `MaintenanceRecord_technicianId_fkey`;
+ALTER TABLE `MaintenanceRecord` DROP FOREIGN KEY `MaintenanceRecord_technicianId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `notification` DROP FOREIGN KEY `Notification_userId_fkey`;
+ALTER TABLE `Notification` DROP FOREIGN KEY `Notification_userId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `order` DROP FOREIGN KEY `Order_addressId_fkey`;
+ALTER TABLE `Order` DROP FOREIGN KEY `Order_addressId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `order` DROP FOREIGN KEY `Order_customerId_fkey`;
+ALTER TABLE `Order` DROP FOREIGN KEY `Order_customerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `orderitem` DROP FOREIGN KEY `OrderItem_orderId_fkey`;
+ALTER TABLE `OrderItem` DROP FOREIGN KEY `OrderItem_orderId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `orderitem` DROP FOREIGN KEY `OrderItem_productId_fkey`;
+ALTER TABLE `OrderItem` DROP FOREIGN KEY `OrderItem_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `orderstatushistory` DROP FOREIGN KEY `OrderStatusHistory_changedById_fkey`;
+ALTER TABLE `OrderStatusHistory` DROP FOREIGN KEY `OrderStatusHistory_changedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `orderstatushistory` DROP FOREIGN KEY `OrderStatusHistory_orderId_fkey`;
+ALTER TABLE `OrderStatusHistory` DROP FOREIGN KEY `OrderStatusHistory_orderId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `payment` DROP FOREIGN KEY `Payment_invoiceId_fkey`;
+ALTER TABLE `Payment` DROP FOREIGN KEY `Payment_invoiceId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `payment` DROP FOREIGN KEY `Payment_receiptFileId_fkey`;
+ALTER TABLE `Payment` DROP FOREIGN KEY `Payment_receiptFileId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `payment` DROP FOREIGN KEY `Payment_technicianId_fkey`;
+ALTER TABLE `Payment` DROP FOREIGN KEY `Payment_technicianId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `payment` DROP FOREIGN KEY `Payment_verifiedById_fkey`;
+ALTER TABLE `Payment` DROP FOREIGN KEY `Payment_verifiedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `product` DROP FOREIGN KEY `Product_businessLineId_fkey`;
+ALTER TABLE `Product` DROP FOREIGN KEY `Product_businessLineId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `product` DROP FOREIGN KEY `Product_categoryId_fkey`;
+ALTER TABLE `Product` DROP FOREIGN KEY `Product_categoryId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `productcategory` DROP FOREIGN KEY `ProductCategory_parentId_fkey`;
+ALTER TABLE `ProductCategory` DROP FOREIGN KEY `ProductCategory_parentId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `productimage` DROP FOREIGN KEY `ProductImage_productId_fkey`;
+ALTER TABLE `ProductImage` DROP FOREIGN KEY `ProductImage_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `rolepermission` DROP FOREIGN KEY `RolePermission_permissionId_fkey`;
+ALTER TABLE `RolePermission` DROP FOREIGN KEY `RolePermission_permissionId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `rolepermission` DROP FOREIGN KEY `RolePermission_roleId_fkey`;
+ALTER TABLE `RolePermission` DROP FOREIGN KEY `RolePermission_roleId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `serviceassignment` DROP FOREIGN KEY `ServiceAssignment_assignedById_fkey`;
+ALTER TABLE `ServiceAssignment` DROP FOREIGN KEY `ServiceAssignment_assignedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `serviceassignment` DROP FOREIGN KEY `ServiceAssignment_requestId_fkey`;
+ALTER TABLE `ServiceAssignment` DROP FOREIGN KEY `ServiceAssignment_requestId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `serviceassignment` DROP FOREIGN KEY `ServiceAssignment_technicianId_fkey`;
+ALTER TABLE `ServiceAssignment` DROP FOREIGN KEY `ServiceAssignment_technicianId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicerequest` DROP FOREIGN KEY `ServiceRequest_addressId_fkey`;
+ALTER TABLE `ServiceRequest` DROP FOREIGN KEY `ServiceRequest_addressId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicerequest` DROP FOREIGN KEY `ServiceRequest_createdById_fkey`;
+ALTER TABLE `ServiceRequest` DROP FOREIGN KEY `ServiceRequest_createdById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicerequest` DROP FOREIGN KEY `ServiceRequest_customerId_fkey`;
+ALTER TABLE `ServiceRequest` DROP FOREIGN KEY `ServiceRequest_customerId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicerequest` DROP FOREIGN KEY `ServiceRequest_deviceId_fkey`;
+ALTER TABLE `ServiceRequest` DROP FOREIGN KEY `ServiceRequest_deviceId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicerequest` DROP FOREIGN KEY `ServiceRequest_technicianId_fkey`;
+ALTER TABLE `ServiceRequest` DROP FOREIGN KEY `ServiceRequest_technicianId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicerequestattachment` DROP FOREIGN KEY `ServiceRequestAttachment_fileId_fkey`;
+ALTER TABLE `ServiceRequestAttachment` DROP FOREIGN KEY `ServiceRequestAttachment_fileId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicerequestattachment` DROP FOREIGN KEY `ServiceRequestAttachment_requestId_fkey`;
+ALTER TABLE `ServiceRequestAttachment` DROP FOREIGN KEY `ServiceRequestAttachment_requestId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicestatushistory` DROP FOREIGN KEY `ServiceStatusHistory_changedById_fkey`;
+ALTER TABLE `ServiceStatusHistory` DROP FOREIGN KEY `ServiceStatusHistory_changedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `servicestatushistory` DROP FOREIGN KEY `ServiceStatusHistory_requestId_fkey`;
+ALTER TABLE `ServiceStatusHistory` DROP FOREIGN KEY `ServiceStatusHistory_requestId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `session` DROP FOREIGN KEY `Session_userId_fkey`;
+ALTER TABLE `Session` DROP FOREIGN KEY `Session_userId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `stockbalance` DROP FOREIGN KEY `StockBalance_productId_fkey`;
+ALTER TABLE `StockBalance` DROP FOREIGN KEY `StockBalance_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `stockbalance` DROP FOREIGN KEY `StockBalance_warehouseId_fkey`;
+ALTER TABLE `StockBalance` DROP FOREIGN KEY `StockBalance_warehouseId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `stockmovement` DROP FOREIGN KEY `StockMovement_approvedById_fkey`;
+ALTER TABLE `StockMovement` DROP FOREIGN KEY `StockMovement_approvedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `stockmovement` DROP FOREIGN KEY `StockMovement_createdById_fkey`;
+ALTER TABLE `StockMovement` DROP FOREIGN KEY `StockMovement_createdById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `stockmovement` DROP FOREIGN KEY `StockMovement_fromWarehouseId_fkey`;
+ALTER TABLE `StockMovement` DROP FOREIGN KEY `StockMovement_fromWarehouseId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `stockmovement` DROP FOREIGN KEY `StockMovement_invoiceItemId_fkey`;
+ALTER TABLE `StockMovement` DROP FOREIGN KEY `StockMovement_invoiceItemId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `stockmovement` DROP FOREIGN KEY `StockMovement_productId_fkey`;
+ALTER TABLE `StockMovement` DROP FOREIGN KEY `StockMovement_productId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `stockmovement` DROP FOREIGN KEY `StockMovement_toWarehouseId_fkey`;
+ALTER TABLE `StockMovement` DROP FOREIGN KEY `StockMovement_toWarehouseId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `storedfile` DROP FOREIGN KEY `StoredFile_uploadedById_fkey`;
+ALTER TABLE `StoredFile` DROP FOREIGN KEY `StoredFile_uploadedById_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `technician` DROP FOREIGN KEY `Technician_userId_fkey`;
+ALTER TABLE `Technician` DROP FOREIGN KEY `Technician_userId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `technicianspecialization` DROP FOREIGN KEY `TechnicianSpecialization_technicianId_fkey`;
+ALTER TABLE `TechnicianSpecialization` DROP FOREIGN KEY `TechnicianSpecialization_technicianId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `userrole` DROP FOREIGN KEY `UserRole_roleId_fkey`;
+ALTER TABLE `UserRole` DROP FOREIGN KEY `UserRole_roleId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `userrole` DROP FOREIGN KEY `UserRole_userId_fkey`;
+ALTER TABLE `UserRole` DROP FOREIGN KEY `UserRole_userId_fkey`;
 
 -- DropForeignKey
-ALTER TABLE `warehouse` DROP FOREIGN KEY `Warehouse_technicianId_fkey`;
+ALTER TABLE `Warehouse` DROP FOREIGN KEY `Warehouse_technicianId_fkey`;
 
 -- DropTable
-DROP TABLE `address`;
+DROP TABLE `Address`;
 
 -- DropTable
-DROP TABLE `auditlog`;
+DROP TABLE `AuditLog`;
 
 -- DropTable
-DROP TABLE `businessline`;
+DROP TABLE `BusinessLine`;
 
 -- DropTable
-DROP TABLE `cart`;
+DROP TABLE `Cart`;
 
 -- DropTable
-DROP TABLE `cartitem`;
+DROP TABLE `CartItem`;
 
 -- DropTable
-DROP TABLE `cashhandover`;
+DROP TABLE `CashHandover`;
 
 -- DropTable
-DROP TABLE `cashledgerentry`;
+DROP TABLE `CashLedgerEntry`;
 
 -- DropTable
-DROP TABLE `customer`;
+DROP TABLE `Customer`;
 
 -- DropTable
-DROP TABLE `customerdevice`;
+DROP TABLE `CustomerDevice`;
 
 -- DropTable
-DROP TABLE `devicecartridge`;
+DROP TABLE `DeviceCartridge`;
 
 -- DropTable
-DROP TABLE `documentsequence`;
+DROP TABLE `DocumentSequence`;
 
 -- DropTable
-DROP TABLE `favorite`;
+DROP TABLE `Favorite`;
 
 -- DropTable
-DROP TABLE `invoice`;
+DROP TABLE `Invoice`;
 
 -- DropTable
-DROP TABLE `invoiceitem`;
+DROP TABLE `InvoiceItem`;
 
 -- DropTable
-DROP TABLE `lead`;
+DROP TABLE `Lead`;
 
 -- DropTable
-DROP TABLE `legacyimportbatch`;
+DROP TABLE `LegacyImportBatch`;
 
 -- DropTable
-DROP TABLE `loyaltytransaction`;
+DROP TABLE `LoyaltyTransaction`;
 
 -- DropTable
-DROP TABLE `maintenancerecord`;
+DROP TABLE `MaintenanceRecord`;
 
 -- DropTable
-DROP TABLE `notification`;
+DROP TABLE `Notification`;
 
 -- DropTable
-DROP TABLE `order`;
+DROP TABLE `Order`;
 
 -- DropTable
-DROP TABLE `orderitem`;
+DROP TABLE `OrderItem`;
 
 -- DropTable
-DROP TABLE `orderstatushistory`;
+DROP TABLE `OrderStatusHistory`;
 
 -- DropTable
-DROP TABLE `otpcode`;
+DROP TABLE `OtpCode`;
 
 -- DropTable
-DROP TABLE `payment`;
+DROP TABLE `Payment`;
 
 -- DropTable
-DROP TABLE `permission`;
+DROP TABLE `Permission`;
 
 -- DropTable
-DROP TABLE `product`;
+DROP TABLE `Product`;
 
 -- DropTable
-DROP TABLE `productcategory`;
+DROP TABLE `ProductCategory`;
 
 -- DropTable
-DROP TABLE `productimage`;
+DROP TABLE `ProductImage`;
 
 -- DropTable
-DROP TABLE `role`;
+DROP TABLE `Role`;
 
 -- DropTable
-DROP TABLE `rolepermission`;
+DROP TABLE `RolePermission`;
 
 -- DropTable
-DROP TABLE `serviceassignment`;
+DROP TABLE `ServiceAssignment`;
 
 -- DropTable
-DROP TABLE `servicerequest`;
+DROP TABLE `ServiceRequest`;
 
 -- DropTable
-DROP TABLE `servicerequestattachment`;
+DROP TABLE `ServiceRequestAttachment`;
 
 -- DropTable
-DROP TABLE `servicestatushistory`;
+DROP TABLE `ServiceStatusHistory`;
 
 -- DropTable
-DROP TABLE `session`;
+DROP TABLE `Session`;
 
 -- DropTable
-DROP TABLE `setting`;
+DROP TABLE `Setting`;
 
 -- DropTable
-DROP TABLE `stockbalance`;
+DROP TABLE `StockBalance`;
 
 -- DropTable
-DROP TABLE `stockmovement`;
+DROP TABLE `StockMovement`;
 
 -- DropTable
-DROP TABLE `storedfile`;
+DROP TABLE `StoredFile`;
 
 -- DropTable
-DROP TABLE `technician`;
+DROP TABLE `Technician`;
 
 -- DropTable
-DROP TABLE `technicianspecialization`;
+DROP TABLE `TechnicianSpecialization`;
 
 -- DropTable
-DROP TABLE `user`;
+DROP TABLE `User`;
 
 -- DropTable
-DROP TABLE `userrole`;
+DROP TABLE `UserRole`;
 
 -- DropTable
-DROP TABLE `warehouse`;
+DROP TABLE `Warehouse`;
 
 -- CreateTable
 CREATE TABLE `business_lines` (
