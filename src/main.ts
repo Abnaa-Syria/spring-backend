@@ -5,11 +5,25 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { FilesService } from './files/files.service.js';
 
+/**
+ * CORS_ORIGINS is a comma-separated list. An entry may contain `*` as a wildcard for one
+ * host label part, e.g. `https://spring-frontend-dashboard-*.vercel.app` for Vercel previews.
+ * Unset = allow all (local development only).
+ */
+function corsOrigins(raw?: string): (string | RegExp)[] | boolean {
+  if (!raw?.trim()) return true;
+  return raw.split(',').map((o) => o.trim()).filter(Boolean).map((o) =>
+    o.includes('*')
+      ? new RegExp('^' + o.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9-]+') + '$')
+      : o,
+  );
+}
+
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.setGlobalPrefix('api/v1');
-  app.enableCors({ origin: process.env.CORS_ORIGINS?.split(',') ?? true });
+  app.enableCors({ origin: corsOrigins(process.env.CORS_ORIGINS) });
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
