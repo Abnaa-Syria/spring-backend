@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+
+# Environment (secrets)
+.env
+.env.*
+!.env.example
+
+# Uploaded files
+storage/

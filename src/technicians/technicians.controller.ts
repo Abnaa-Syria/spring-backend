@@ -22,6 +22,12 @@ export class TechniciansController {
     return this.svc.get(id);
   }
 
+  @Get(':id/overview')
+  @RequirePermissions('technician.read')
+  overview(@Param('id', ParseIntPipe) id: number) {
+    return this.svc.overview(id);
+  }
+
   @Post()
   @RequirePermissions('technician.write')
   create(@Body() dto: CreateTechnicianDto) {

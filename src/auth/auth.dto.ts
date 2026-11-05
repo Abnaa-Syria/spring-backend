@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class LoginDto {
   @ApiProperty({ description: 'Username or mobile number' }) @IsString() @IsNotEmpty()
@@ -12,4 +12,15 @@ export class LoginDto {
 export class RefreshDto {
   @ApiProperty() @IsString() @IsNotEmpty()
   refreshToken: string;
+}
+
+export class ChangePasswordDto {
+  @ApiProperty() @IsString() @IsNotEmpty()
+  currentPassword: string;
+
+  @ApiProperty() @IsString() @MinLength(8)
+  newPassword: string;
+
+  @ApiProperty({ required: false, description: 'This device keeps its session' }) @IsOptional() @IsString()
+  refreshToken?: string;
 }

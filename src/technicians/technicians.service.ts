@@ -59,6 +59,51 @@ export class TechniciansService {
     return shape(await this.prisma.technician.findUniqueOrThrow({ where: { id }, select }));
   }
 
+  /** Everything the technician profile page shows: tasks, custody, cash and 30-day performance. */
+  async overview(id: number) {
+    const tech = await this.get(id);
+    const since = new Date(Date.now() - 30 * 86_400_000);
+    const taskSelect = {
+      id: true, number: true, kind: true, status: true, priority: true, scheduledAt: true, completedAt: true, rating: true,
+      customer: { select: { id: true, name: true } },
+      address: { select: { city: true, area: true } },
+    } satisfies Prisma.ServiceRequestSelect;
+    const warehouse = await this.prisma.warehouse.findUnique({ where: { technicianId: id } });
+    const [open, recent, completed30, rating30, revenue30, stock, cashRows, handovers, leads] = await Promise.all([
+      this.prisma.serviceRequest.findMany({ where: { technicianId: id, status: { in: OPEN_STATUSES } }, select: taskSelect, orderBy: { scheduledAt: 'asc' } }),
+      this.prisma.serviceRequest.findMany({ where: { technicianId: id, status: 'COMPLETED' }, select: taskSelect, orderBy: { completedAt: 'desc' }, take: 10 }),
+      this.prisma.serviceRequest.count({ where: { technicianId: id, status: 'COMPLETED', completedAt: { gte: since } } }),
+      this.prisma.serviceRequest.aggregate({ where: { technicianId: id, ratedAt: { gte: since } }, _avg: { rating: true }, _count: { rating: true } }),
+      this.prisma.invoice.aggregate({ where: { technicianId: id, status: 'ISSUED', issuedAt: { gte: since } }, _sum: { total: true } }),
+      warehouse
+        ? this.prisma.stockBalance.findMany({
+            where: { warehouseId: warehouse.id, quantity: { gt: 0 } },
+            include: { product: { select: { id: true, nameAr: true, sku: true, price: true } } },
+          })
+        : [],
+      this.prisma.cashLedgerEntry.groupBy({ by: ['type'], where: { technicianId: id }, _sum: { amount: true }, orderBy: { type: 'asc' } }),
+      this.prisma.cashHandover.findMany({ where: { technicianId: id }, orderBy: { id: 'desc' }, take: 5 }),
+      this.prisma.lead.groupBy({ by: ['status'], where: { referrer: { technician: { id } } }, _count: { _all: true }, orderBy: { status: 'asc' } }),
+    ]);
+    const sum = (t: string) => Number(cashRows.find((r) => r.type === t)?._sum.amount ?? 0);
+    return {
+      ...tech,
+      warehouseId: warehouse?.id ?? null,
+      stats: {
+        completed30: completed30,
+        avgRating30: rating30._avg.rating,
+        ratings30: rating30._count.rating,
+        revenue30: Number(revenue30._sum.total ?? 0),
+        cashInHand: sum('COLLECTION') + sum('ADJUSTMENT_IN') - sum('HANDOVER') - sum('ADJUSTMENT_OUT'),
+        leads: Object.fromEntries(leads.map((l) => [l.status, (l._count as { _all: number })._all])),
+      },
+      open,
+      recent,
+      stock: stock.map((s) => ({ ...s.product, quantity: s.quantity })),
+      handovers,
+    };
+  }
+
   /** Creates the login user, the technician profile and the technician's custody warehouse together. */
   async create(dto: CreateTechnicianDto) {
     const passwordHash = await bcrypt.hash(dto.password, 12);

@@ -25,9 +25,7 @@ for (const suite of ['dispatch', 'field', 'files-leads', 'customer', 'maintenanc
   const fail = (out.match(/^FAIL/gm) ?? []).length;
   if (fail || crashed) failed++;
   console.log(`${fail || crashed ? '✗' : '✓'} ${suite}: ${pass} passed, ${fail} failed${crashed ? ' — CRASHED' : ''}`);
-  if (crashed) console.log(out.split('
-').filter((l) => !l.startsWith('PASS')).slice(0, 8).map((l) => '   ' + l).join('
-'));
+  if (crashed) console.log(out.split(String.fromCharCode(10)).filter((l) => !l.startsWith('PASS')).slice(0, 8).map((l) => '   ' + l).join(String.fromCharCode(10)));
   for (const line of out.split('\n').filter((l) => l.startsWith('FAIL'))) console.log('   ' + line);
 }
 process.exit(failed ? 1 : 0);

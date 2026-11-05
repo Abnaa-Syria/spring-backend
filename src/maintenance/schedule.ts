@@ -10,12 +10,14 @@ export const MAINTENANCE_DEFAULTS = {
   'maintenance.intervalDays': 90,
   /** Days before a due date that the customer gets a reminder. */
   'maintenance.reminderDays': 7,
+  /** Main-warehouse quantity at or below which a product counts as low stock. */
+  'inventory.lowStockThreshold': 5,
 } as const;
 
 export async function setting(tx: Tx, key: keyof typeof MAINTENANCE_DEFAULTS): Promise<number> {
   const row = await tx.setting.findUnique({ where: { key } });
   const v = row?.value;
-  return typeof v === 'number' && v > 0 ? v : MAINTENANCE_DEFAULTS[key];
+  return typeof v === 'number' && v >= 0 ? v : MAINTENANCE_DEFAULTS[key];
 }
 
 /**

@@ -53,7 +53,11 @@ export class CustomersService {
           orderBy: { id: 'desc' },
           include: {
             product: { select: { id: true, nameAr: true, sku: true } },
-            cartridges: { where: { removedAt: null }, orderBy: { stage: 'asc' } },
+            cartridges: {
+              where: { removedAt: null },
+              orderBy: { stage: 'asc' },
+              include: { product: { select: { nameAr: true } } },
+            },
           },
         },
         serviceRequests: {
@@ -63,6 +67,16 @@ export class CustomersService {
             id: true, number: true, kind: true, status: true, priority: true, scheduledAt: true, createdAt: true,
             technician: { select: { id: true, user: { select: { name: true } } } },
           },
+        },
+        orders: {
+          orderBy: { id: 'desc' },
+          take: 20,
+          select: { id: true, number: true, status: true, total: true, createdAt: true },
+        },
+        invoices: {
+          orderBy: { id: 'desc' },
+          take: 20,
+          select: { id: true, number: true, status: true, total: true, issuedAt: true, serviceRequestId: true, orderId: true },
         },
       },
     });

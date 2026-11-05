@@ -46,6 +46,19 @@ export class AuthService {
     });
   }
 
+  /** Changes the caller's own password and signs out every other session. */
+  async changePassword(userId: number, current: string, next: string, keepRefreshToken?: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!user.passwordHash || !(await bcrypt.compare(current, user.passwordHash))) {
+      throw new UnauthorizedException('كلمة المرور الحالية غير صحيحة');
+    }
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(next, 12) } });
+    await this.prisma.session.updateMany({
+      where: { userId, revokedAt: null, ...(keepRefreshToken && { tokenHash: { not: sha256(keepRefreshToken) } }) },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   async me(userId: number) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },

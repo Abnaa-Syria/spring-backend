@@ -4,6 +4,7 @@ import { IsDateString, IsOptional } from 'class-validator';
 import { Prisma } from '@prisma/client';
 import { RequirePermissions } from '../common/auth.decorators.js';
 import { cashBalance } from '../custody/cash-ledger.js';
+import { setting } from '../maintenance/schedule.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 class RangeQuery {
@@ -17,7 +18,6 @@ class RangeQuery {
 }
 
 const num = (d: Prisma.Decimal | null | undefined) => Number(d ?? 0);
-const LOW_STOCK = 5;
 
 @Injectable()
 export class ReportsService {
@@ -75,7 +75,7 @@ export class ReportsService {
       }),
       this.prisma.order.groupBy({ by: ['status'], where: created, _count: { _all: true }, _sum: { total: true }, orderBy: { status: 'asc' } }),
       this.prisma.stockBalance.findMany({
-        where: { warehouse: { type: 'MAIN', isActive: true }, quantity: { lte: LOW_STOCK }, product: { isActive: true } },
+        where: { warehouse: { type: 'MAIN', isActive: true }, quantity: { lte: await setting(this.prisma, 'inventory.lowStockThreshold') }, product: { isActive: true } },
         include: { product: { select: { id: true, nameAr: true, sku: true } }, warehouse: { select: { name: true } } },
         orderBy: { quantity: 'asc' },
         take: 20,
