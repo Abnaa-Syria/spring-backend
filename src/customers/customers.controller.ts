@@ -1,0 +1,66 @@
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser, RequirePermissions } from '../common/auth.decorators.js';
+import type { AuthUser } from '../common/auth.decorators.js';
+import {
+  AddressDto, CreateCustomerDto, CreateDeviceDto, CustomerQuery, UpdateCustomerDto,
+} from './customers.dto.js';
+import { CustomersService } from './customers.service.js';
+
+@ApiTags('customers')
+@ApiBearerAuth()
+@Controller('customers')
+export class CustomersController {
+  constructor(private readonly svc: CustomersService) {}
+
+  @Get()
+  @RequirePermissions('customer.read')
+  list(@Query() q: CustomerQuery) {
+    return this.svc.list(q);
+  }
+
+  @Get(':id')
+  @RequirePermissions('customer.read')
+  get(@Param('id', ParseIntPipe) id: number) {
+    return this.svc.get(id);
+  }
+
+  @Post()
+  @RequirePermissions('customer.write')
+  create(@Body() dto: CreateCustomerDto) {
+    return this.svc.create(dto);
+  }
+
+  @Patch(':id')
+  @RequirePermissions('customer.write')
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateCustomerDto) {
+    return this.svc.update(id, dto);
+  }
+
+  @Post(':id/addresses')
+  @RequirePermissions('customer.write')
+  addAddress(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AddressDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.svc.addAddress(id, dto, user.id);
+  }
+
+  @Put(':id/addresses/:addressId')
+  @RequirePermissions('customer.write')
+  replaceAddress(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('addressId', ParseIntPipe) addressId: number,
+    @Body() dto: AddressDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.svc.replaceAddress(id, addressId, dto, user.id);
+  }
+
+  @Post(':id/devices')
+  @RequirePermissions('customer.write')
+  addDevice(@Param('id', ParseIntPipe) id: number, @Body() dto: CreateDeviceDto) {
+    return this.svc.addDevice(id, dto);
+  }
+}

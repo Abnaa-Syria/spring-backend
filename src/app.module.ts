@@ -1,0 +1,47 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
+import { AuthModule } from './auth/auth.module.js';
+import { BillingModule } from './billing/billing.module.js';
+import { CustodyModule } from './custody/custody.module.js';
+import { TechnicianAppModule } from './technician-app/technician-app.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
+import { PrismaExceptionFilter } from './common/prisma-exception.filter.js';
+import { CustomerAppModule } from './customer-app/customer-app.module.js';
+import { OrdersModule } from './orders/orders.module.js';
+import { CustomersModule } from './customers/customers.module.js';
+import { DashboardController } from './dashboard/dashboard.controller.js';
+import { FilesModule } from './files/files.module.js';
+import { HealthController } from './health/health.controller.js';
+import { LeadsModule } from './leads/leads.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { InventoryModule } from './inventory/inventory.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { ServiceRequestsModule } from './service-requests/service-requests.module.js';
+import { TechniciansModule } from './technicians/technicians.module.js';
+import { UsersModule } from './users/users.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    TechniciansModule,
+    CatalogModule,
+    CustomersModule,
+    ServiceRequestsModule,
+    InventoryModule,
+    BillingModule,
+    CustodyModule,
+    TechnicianAppModule,
+    FilesModule,
+    NotificationsModule,
+    LeadsModule,
+    CustomerAppModule,
+    OrdersModule,
+  ],
+  controllers: [HealthController, DashboardController],
+  providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],
+})
+export class AppModule {}
