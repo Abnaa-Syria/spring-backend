@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module.js';
 import { BillingModule } from './billing/billing.module.js';
@@ -7,6 +8,8 @@ import { CustodyModule } from './custody/custody.module.js';
 import { TechnicianAppModule } from './technician-app/technician-app.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { PrismaExceptionFilter } from './common/prisma-exception.filter.js';
+import { MaintenanceModule } from './maintenance/maintenance.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { CustomerAppModule } from './customer-app/customer-app.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { CustomersModule } from './customers/customers.module.js';
@@ -24,6 +27,7 @@ import { UsersModule } from './users/users.module.js';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
     UsersModule,
@@ -40,6 +44,8 @@ import { UsersModule } from './users/users.module.js';
     LeadsModule,
     CustomerAppModule,
     OrdersModule,
+    MaintenanceModule,
+    ReportsModule,
   ],
   controllers: [HealthController, DashboardController],
   providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],

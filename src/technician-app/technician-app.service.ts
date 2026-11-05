@@ -6,6 +6,7 @@ import { cashBalance, pendingHandovers } from '../custody/cash-ledger.js';
 import { replaceAddress } from '../customers/address.js';
 import type { AddressDto } from '../customers/customers.dto.js';
 import { FilesService } from '../files/files.service.js';
+import { scheduleAfterVisit } from '../maintenance/schedule.js';
 import { notifyCustomer } from '../notifications/notify-customer.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OPEN_STATUSES } from '../technicians/technicians.service.js';
@@ -165,12 +166,16 @@ export class TechnicianAppService {
         data: { requestId: id, fromStatus: r.status, toStatus: 'COMPLETED', changedById: userId, note: dto.notes },
       });
       await notifyCustomer(tx, r.customerId, 'تمت الخدمة بنجاح', `${r.number} — قيّم تجربتك مع الفني`, { serviceRequestId: id });
+      let nextMaintenanceAt: Date | undefined;
       if (r.deviceId) {
-        await tx.maintenanceRecord.create({
+        const record = await tx.maintenanceRecord.create({
           data: { deviceId: r.deviceId, serviceRequestId: id, technicianId: t.id, performedAt: now, notes: dto.notes },
         });
+        nextMaintenanceAt = await scheduleAfterVisit(tx, {
+          deviceId: r.deviceId, serviceRequestId: id, maintenanceRecordId: record.id, performedAt: now,
+        });
       }
-      return { id, status: 'COMPLETED' as const };
+      return { id, status: 'COMPLETED' as const, nextMaintenanceAt };
     });
   }
 
