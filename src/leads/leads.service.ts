@@ -57,6 +57,10 @@ export class LeadsService {
     };
   }
 
+  get(id: number) {
+    return this.prisma.lead.findUniqueOrThrow({ where: { id }, include });
+  }
+
   /** Staff who can follow up leads (hold lead.write). */
   assignees() {
     return this.prisma.user.findMany({

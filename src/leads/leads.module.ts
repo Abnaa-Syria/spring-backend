@@ -24,6 +24,12 @@ export class LeadsController {
     return this.svc.assignees();
   }
 
+  @Get(':id')
+  @RequirePermissions('lead.read')
+  get(@Param('id', ParseIntPipe) id: number) {
+    return this.svc.get(id);
+  }
+
   @Patch(':id')
   @RequirePermissions('lead.write')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateLeadDto, @CurrentUser() user: AuthUser) {
