@@ -101,3 +101,33 @@ console.log('   customer notifications:', notes.items.map((n) => n.title).join('
 check('order notifications delivered', notes.items.filter((n) => n.body === order.number).length === 3);
 const inv = await call(C, 'GET', '/customer/invoices');
 check('invoice visible to customer', inv.items.some((i) => i.order?.number === order.number));
+
+// Booking photos: visible to the assigned technician, not to other technicians.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const upload = async (token) => {
+  const f = new FormData();
+  f.append('file', new Blob([PNG]), 'fault.png');
+  f.append('purpose', 'attachment');
+  const res = await fetch(BASE + '/files', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: f });
+  return res.json();
+};
+const custPhoto = await upload(C);
+const srPhoto = await call(C, 'POST', '/customer/service-requests', {
+  kind: 'FAULT_REPORT', addressId: addresses[0].id, deviceId: legacyDevice.id, description: 'تسريب', attachmentIds: [custPhoto.id],
+  preferredDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10), preferredSlot: '12:00-15:00',
+});
+const mkTech = async (tag) => {
+  const phone = '015' + String(Math.random()).slice(2, 10);
+  await call(A, 'POST', '/technicians', { name: `فني صور ${tag}${s}`, username: `ph${tag}${s}`, password: 'Passw0rd!', phone, code: `PH${tag}-${s}`, specializations: ['MAINTENANCE'] });
+  return (await call('', 'POST', '/auth/login', { username: phone, password: 'Passw0rd!' })).accessToken;
+};
+const TA = await mkTech('A');
+const TB = await mkTech('B');
+const techA = (await call(A, 'GET', `/technicians?search=PHA-${s}`)).items[0];
+await call(A, 'POST', `/service-requests/${srPhoto.id}/assign`, { technicianId: techA.id });
+const task = await call(TA, 'GET', `/technician/tasks/${srPhoto.id}`);
+check('technician sees the customer photo marked as from the customer',
+  task.attachments.length === 1 && task.attachments[0].file.uploadedBy?.type === 'CUSTOMER');
+const techLink = await call(TA, 'GET', `/files/${custPhoto.id}/url`);
+check('assigned technician can open the customer photo', !!techLink.url);
+await call(TB, 'GET', `/files/${custPhoto.id}/url`, undefined, [403]);

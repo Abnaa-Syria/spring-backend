@@ -60,6 +60,8 @@ await call(T, 'POST', '/files', form(PNG, 'p.png', 'product-image'), [403]);
 // Visit photo + on-site address change
 const photo = await call(T, 'POST', '/files', form(PNG, 'fault.png', 'attachment'));
 check('private file has no public URL', photo.url === undefined);
+await call(T, 'POST', `/technician/tasks/${sr.id}/attachments`, { fileId: photo.id }, [409]); // not on site yet
+await call(T, 'POST', `/technician/tasks/${sr.id}/status`, { status: 'ARRIVED' });
 await call(T, 'POST', `/technician/tasks/${sr.id}/attachments`, { fileId: photo.id });
 await call(O, 'POST', `/technician/tasks/${sr.id}/attachments`, { fileId: photo.id }, [400]);
 await call(T, 'PUT', `/technician/tasks/${sr.id}/address`, { governorate: 'الجيزة', city: 'المهندسين', street: 'شهاب', details: 'العميل نقل' });
@@ -77,7 +79,6 @@ check('signed URL serves the file', raw.contentType === 'image/png');
 await call('', 'GET', link.url.replace(/sig=.{4}/, 'sig=AAAA'), undefined, [403]);
 
 // Transfer with a receipt image (must be the technician's own upload)
-await call(T, 'POST', `/technician/tasks/${sr.id}/status`, { status: 'ARRIVED' });
 await call(T, 'POST', `/technician/tasks/${sr.id}/status`, { status: 'IN_PROGRESS' });
 const receipt = await call(T, 'POST', '/files', form(PNG, 'instapay.png', 'receipt'));
 const otherReceipt = await call(O, 'POST', '/files', form(PNG, 'x.png', 'receipt'));

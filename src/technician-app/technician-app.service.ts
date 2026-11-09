@@ -91,7 +91,9 @@ export class TechnicianAppService {
           },
         },
         invoice: { include: { items: true, payments: { select: { method: true, status: true, amount: true } } } },
-        attachments: { select: { fileId: true, file: { select: { mimeType: true, createdAt: true } } } },
+        attachments: {
+          select: { fileId: true, file: { select: { mimeType: true, createdAt: true, uploadedBy: { select: { type: true } } } } },
+        },
       },
     });
     if (!r) throw new NotFoundException();
@@ -128,6 +130,10 @@ export class TechnicianAppService {
     await this.files.assertOwned(fileId, userId);
     const r = await this.prisma.serviceRequest.findFirst({ where: { id, technicianId: t.id } });
     if (!r) throw new NotFoundException();
+    // Visit photos are taken on site: after arrival and while the work is in progress.
+    if (r.status !== 'ARRIVED' && r.status !== 'IN_PROGRESS') {
+      throw new ConflictException('رفع الصور متاح بعد الوصول للعميل وأثناء تنفيذ الخدمة');
+    }
     await this.prisma.serviceRequestAttachment.upsert({
       where: { requestId_fileId: { requestId: id, fileId } },
       update: {},

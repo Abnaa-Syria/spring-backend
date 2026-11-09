@@ -87,12 +87,25 @@ export class FilesService implements OnModuleInit {
     const f = await this.prisma.storedFile.findUnique({ where: { id } });
     if (!f) throw new NotFoundException();
     if (f.isPublic) return { url: this.publicUrl(f.storageKey), expiresAt: null };
-    if (user.type !== 'STAFF' && f.uploadedById !== user.id) throw new ForbiddenException();
+    if (user.type !== 'STAFF' && f.uploadedById !== user.id && !(await this.sharedThroughRequest(id, user.id))) {
+      throw new ForbiddenException();
+    }
     const exp = Math.floor(Date.now() / 1000) + SIGNED_URL_TTL_SECONDS;
     return {
       url: `${this.publicBaseUrl}/api/v1/files/${id}/raw?exp=${exp}&sig=${this.sign(id, exp)}`,
       expiresAt: new Date(exp * 1000),
     };
+  }
+
+  /**
+   * A photo attached to a visit is visible to the people on that visit: the assigned technician
+   * (e.g. the customer's photos of the fault) and the customer (the technician's photos).
+   */
+  private async sharedThroughRequest(fileId: number, userId: number) {
+    const n = await this.prisma.serviceRequestAttachment.count({
+      where: { fileId, request: { OR: [{ technician: { userId } }, { customer: { userId } }] } },
+    });
+    return n > 0;
   }
 
   /** Resolves a signed request to the file on disk, or throws. */
