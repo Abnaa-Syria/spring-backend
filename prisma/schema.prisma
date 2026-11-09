@@ -134,6 +134,7 @@ enum LeadStatus {
 enum OtpPurpose {
   LOGIN
   REGISTER
+  DELETE_ACCOUNT
 }
 
 // ───────────────────────── Core / org ─────────────────────────

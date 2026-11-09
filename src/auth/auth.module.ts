@@ -5,7 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthGuard } from '../common/auth.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
-import { CustomerAuthController } from './customer-auth.controller.js';
+import { CustomerAccountController, CustomerAuthController } from './customer-auth.controller.js';
 import { CustomerAuthService } from './customer-auth.service.js';
 import { SmsService } from '../sms/sms.service.js';
 
@@ -20,7 +20,7 @@ import { SmsService } from '../sms/sms.service.js';
       }),
     }),
   ],
-  controllers: [AuthController, CustomerAuthController],
+  controllers: [AuthController, CustomerAuthController, CustomerAccountController],
   providers: [AuthService, CustomerAuthService, SmsService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AuthModule {}

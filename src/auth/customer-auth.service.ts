@@ -46,7 +46,10 @@ export class CustomerAuthService {
     if (purpose === 'LOGIN' && !existing) throw new NotFoundException('لا يوجد حساب بهذا الرقم، أنشئ حساباً جديداً');
     if (purpose === 'REGISTER' && existing) throw new ConflictException('هذا الرقم مسجل بالفعل، سجّل الدخول');
     if (existing && !existing.isActive) throw new UnauthorizedException('الحساب موقوف، تواصل مع خدمة العملاء');
+    return this.sendCode(phone, purpose);
+  }
 
+  private async sendCode(phone: string, purpose: OtpPurpose) {
     const lastHour = await this.prisma.otpCode.findMany({
       where: { phone, createdAt: { gte: new Date(Date.now() - 3_600_000) } },
       orderBy: { id: 'desc' },
@@ -62,7 +65,12 @@ export class CustomerAuthService {
     await this.prisma.otpCode.create({
       data: { phone, purpose, codeHash: this.hash(phone, purpose, code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
     });
-    await this.sms.send(phone, `رمز التحقق الخاص بك في Spring هو ${code}. صالح لمدة 5 دقائق.`);
+    await this.sms.send(
+      phone,
+      purpose === 'DELETE_ACCOUNT'
+        ? `رمز تأكيد حذف حسابك في Spring هو ${code}. لا تشاركه مع أحد. إذا لم تطلب الحذف تجاهل الرسالة.`
+        : `رمز التحقق الخاص بك في Spring هو ${code}. صالح لمدة 5 دقائق.`,
+    );
     return {
       sent: true,
       resendAfterSeconds: RESEND_AFTER_MS / 1000,
@@ -85,6 +93,72 @@ export class CustomerAuthService {
       throw new BadRequestException('رمز التحقق غير صحيح');
     }
     await this.prisma.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
+  }
+
+  /** Sends the confirmation code for deleting the signed-in customer's account. */
+  async requestDeleteOtp(userId: number) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.phone || user.type !== 'CUSTOMER' || !user.isActive) throw new UnauthorizedException();
+    await this.assertDeletable(userId);
+    return this.sendCode(user.phone, 'DELETE_ACCOUNT');
+  }
+
+  /** Open visits or orders must be finished or cancelled first, so nobody shows up at a deleted address. */
+  private async assertDeletable(userId: number) {
+    const c = await this.prisma.customer.findUnique({ where: { userId } });
+    if (!c) return;
+    const [requests, orders] = await Promise.all([
+      this.prisma.serviceRequest.count({ where: { customerId: c.id, status: { in: ['PENDING', 'SCHEDULED', 'ASSIGNED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'] } } }),
+      this.prisma.order.count({ where: { customerId: c.id, status: { in: ['NEW', 'PREPARING', 'OUT_FOR_DELIVERY'] } } }),
+    ]);
+    if (requests || orders) {
+      throw new ConflictException('عندك طلبات لسه مفتوحة. ألغِها أو انتظر لحد ما تخلص، وبعدها تقدر تحذف الحساب');
+    }
+  }
+
+  /**
+   * Deletes the customer's account: personal data is erased, the login is disabled and every session
+   * revoked. Invoices, payments and visit history stay (required for accounting) but no longer identify the person.
+   */
+  async deleteAccount(userId: number, code: string, reason?: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.phone || user.type !== 'CUSTOMER' || !user.isActive) throw new UnauthorizedException();
+    await this.assertDeletable(userId);
+    await this.verify(user.phone, 'DELETE_ACCOUNT', code);
+    const phone = user.phone;
+    const now = new Date();
+
+    await this.prisma.$transaction(async (tx) => {
+      const c = await tx.customer.findUnique({ where: { userId } });
+      if (c) {
+        await tx.customer.update({
+          where: { id: c.id },
+          data: {
+            userId: null, name: 'عميل محذوف', phone: `deleted-${c.id}`, altPhone: null,
+            nationalIdHash: null, nationalIdEncrypted: null, nationalIdLast4: null,
+          },
+        });
+        await tx.address.updateMany({ where: { customerId: c.id, archivedAt: null }, data: { archivedAt: now, isDefault: false } });
+        await tx.address.updateMany({
+          where: { customerId: c.id },
+          data: { label: null, street: null, building: null, floor: null, apartment: null, details: null, latitude: null, longitude: null },
+        });
+        await tx.favorite.deleteMany({ where: { customerId: c.id } });
+        await tx.cart.deleteMany({ where: { customerId: c.id } });
+      }
+      await tx.user.update({ where: { id: userId }, data: { name: 'عميل محذوف', phone: null, isActive: false } });
+      await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
+      await tx.pushToken.deleteMany({ where: { userId } });
+      await tx.notification.deleteMany({ where: { userId } });
+      await tx.otpCode.deleteMany({ where: { phone } });
+      await tx.auditLog.create({
+        data: {
+          actorId: userId, action: 'customer.account_deleted', entity: 'Customer', entityId: String(c?.id ?? ''),
+          data: (reason ? { reason: reason.slice(0, 300) } : {}) as Prisma.InputJsonValue,
+        },
+      });
+    });
+    return { deleted: true };
   }
 
   async login(phone: string, code: string, userAgent?: string) {

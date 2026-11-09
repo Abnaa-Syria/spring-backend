@@ -11,6 +11,7 @@ import { PrismaExceptionFilter } from './common/prisma-exception.filter.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { LegalModule } from './legal/legal.module.js';
 import { CustomerAppModule } from './customer-app/customer-app.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { CustomersModule } from './customers/customers.module.js';
@@ -48,6 +49,7 @@ import { UsersModule } from './users/users.module.js';
     MaintenanceModule,
     ReportsModule,
     SettingsModule,
+    LegalModule,
   ],
   controllers: [HealthController, DashboardController],
   providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],

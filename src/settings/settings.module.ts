@@ -5,7 +5,7 @@ import { CurrentUser, Public, RequirePermissions } from '../common/auth.decorato
 import type { AuthUser } from '../common/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-type Kind = 'int' | 'phone' | 'text';
+type Kind = 'int' | 'phone' | 'text' | 'email';
 
 /** The only settings the dashboard may change, with their defaults and validation. */
 export const SETTINGS: Record<string, { kind: Kind; default: number | string; min?: number; max?: number; public?: boolean }> = {
@@ -14,6 +14,7 @@ export const SETTINGS: Record<string, { kind: Kind; default: number | string; mi
   'company.name': { kind: 'text', default: 'Spring', public: true },
   'company.supportPhone': { kind: 'phone', default: '', public: true },
   'company.whatsapp': { kind: 'phone', default: '', public: true },
+  'company.email': { kind: 'email', default: '', public: true },
   'inventory.lowStockThreshold': { kind: 'int', default: 5, min: 0, max: 1000 },
 };
 
@@ -46,6 +47,10 @@ export class SettingsService {
         const s = String(v ?? '').replace(/\s/g, '');
         if (s && !/^\+?\d{3,15}$/.test(s)) throw new BadRequestException(`رقم غير صحيح لـ ${k}`);
         clean[k] = s;
+      } else if (def.kind === 'email') {
+        const e = String(v ?? '').trim();
+        if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new BadRequestException('بريد إلكتروني غير صحيح');
+        clean[k] = e.slice(0, 120);
       } else {
         clean[k] = String(v ?? '').trim().slice(0, 120);
       }
@@ -89,5 +94,5 @@ export class SettingsController {
   }
 }
 
-@Module({ controllers: [SettingsController], providers: [SettingsService] })
+@Module({ controllers: [SettingsController], providers: [SettingsService], exports: [SettingsService] })
 export class SettingsModule {}
