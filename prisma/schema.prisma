@@ -395,7 +395,13 @@ model Product {
   type                    ProductType
   nameAr                  String
   nameEn                  String?
+  /// Short line under the name in the store (e.g. "مياه أكثر نقاءً وصحة لعائلتك").
+  subtitleAr              String?     @db.VarChar(160)
   descriptionAr           String?     @db.Text
+  /// Store badges: WARRANTY | INSTALLATION | DELIVERY | AFTER_SALES.
+  features                Json?
+  /// Specification table: [{ label, value }], in display order.
+  specs                   Json?
   price                   Decimal     @db.Decimal(12, 2)
   compareAtPrice          Decimal?    @db.Decimal(12, 2)
   warrantyMonths          Int?

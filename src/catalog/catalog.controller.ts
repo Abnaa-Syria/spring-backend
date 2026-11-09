@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '../common/auth.decorators.js';
+import { CurrentUser, RequirePermissions } from '../common/auth.decorators.js';
+import type { AuthUser } from '../common/auth.decorators.js';
 import {
   CategoryDto, CreateProductDto, ProductQuery, UpdateCategoryDto, UpdateProductDto,
 } from './catalog.dto.js';
@@ -48,10 +49,21 @@ export class CatalogController {
     return this.svc.product(id);
   }
 
+  /** Per-warehouse quantities of one product (main warehouse + technicians' custody). */
+  @Get('products/:id/stock')
+  @RequirePermissions('inventory.read')
+  productStock(@Param('id', ParseIntPipe) id: number) {
+    return this.svc.productStock(id);
+  }
+
   @Post('products')
   @RequirePermissions('product.write')
-  createProduct(@Body() dto: CreateProductDto) {
-    return this.svc.createProduct(dto);
+  createProduct(@Body() dto: CreateProductDto, @CurrentUser() user: AuthUser) {
+    // Opening stock is a stock receipt, so it needs the inventory permission too.
+    if (dto.openingStock && !user.permissions.includes('inventory.write')) {
+      throw new ForbiddenException('إضافة رصيد افتتاحي تحتاج صلاحية حركات المخزون');
+    }
+    return this.svc.createProduct(dto, user.id);
   }
 
   @Patch('products/:id')

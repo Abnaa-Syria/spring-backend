@@ -9,7 +9,7 @@ import { CheckoutDto, ShopQuery } from './dto.js';
 const onSale: Prisma.ProductWhereInput = { isActive: true, isSoldOnline: true };
 
 const productListSelect = {
-  id: true, sku: true, type: true, nameAr: true, nameEn: true, price: true, compareAtPrice: true, warrantyMonths: true,
+  id: true, sku: true, type: true, nameAr: true, nameEn: true, subtitleAr: true, price: true, compareAtPrice: true, warrantyMonths: true,
   category: { select: { id: true, nameAr: true } },
   images: { orderBy: { sortOrder: 'asc' }, take: 1, select: { url: true } },
 } satisfies Prisma.ProductSelect;
@@ -70,11 +70,34 @@ export class CommerceService {
   async product(id: number) {
     const p = await this.prisma.product.findFirst({
       where: { id, ...onSale },
-      select: { ...productListSelect, descriptionAr: true, replacementIntervalDays: true, images: { orderBy: { sortOrder: 'asc' }, select: { url: true } } },
+      select: {
+        ...productListSelect, descriptionAr: true, replacementIntervalDays: true, features: true, specs: true,
+        images: { orderBy: { sortOrder: 'asc' }, select: { url: true } },
+      },
     });
     if (!p) throw new NotFoundException();
-    const stock = await this.onlineStock([id]);
-    return { ...p, inStock: (stock.get(id) ?? 0) > 0 };
+    // "منتجات مشابهة": same category first, then the same type, newest first.
+    const similar = await this.prisma.product.findMany({
+      where: {
+        ...onSale,
+        id: { not: id },
+        OR: [...(p.category ? [{ categoryId: p.category.id }] : []), { type: p.type }],
+      },
+      orderBy: { id: 'desc' },
+      take: 8,
+      select: productListSelect,
+    });
+    const stock = await this.onlineStock([id, ...similar.map((s) => s.id)]);
+    return {
+      ...p,
+      // null = never set (the app shows sensible defaults); [] = deliberately none.
+      features: Array.isArray(p.features) ? p.features : null,
+      specs: Array.isArray(p.specs) ? p.specs : [],
+      inStock: (stock.get(id) ?? 0) > 0,
+      similar: similar
+        .sort((a, b) => Number(b.category?.id === p.category?.id) - Number(a.category?.id === p.category?.id))
+        .map((s) => ({ ...s, inStock: (stock.get(s.id) ?? 0) > 0 })),
+    };
   }
 
   // ── Favorites ──
