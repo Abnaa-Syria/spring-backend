@@ -13,6 +13,7 @@ import { PageQuery, toPage } from '../common/pagination.js';
 import { recordMovement } from '../inventory/stock-ledger.js';
 import { notifyCustomer } from '../notifications/notify-customer.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { feeForNewRequest } from '../zones/pricing.js';
 
 class OrderQuery extends PageQuery {
   @ApiPropertyOptional({ enum: OrderStatus }) @IsOptional() @IsEnum(OrderStatus)
@@ -139,15 +140,18 @@ export class OrdersService {
             number: await nextDocumentNumber(tx, 'INV'),
             customerId: o.customerId,
             orderId: o.id,
-            subtotal: o.subtotal,
+            subtotal: o.subtotal.plus(o.deliveryFee),
             discount: o.discount.plus(o.pointsDiscount),
             total: o.total,
             idempotencyKey: `order-${o.id}-${randomUUID()}`,
             issuedById: actorId,
             items: {
-              create: o.items.map((i) => ({
-                productId: i.productId, description: i.nameAr, unitPrice: i.unitPrice, quantity: i.quantity, lineTotal: i.lineTotal,
-              })),
+              create: [
+                ...o.items.map((i) => ({
+                  productId: i.productId, description: i.nameAr, unitPrice: i.unitPrice, quantity: i.quantity, lineTotal: i.lineTotal,
+                })),
+                ...(o.deliveryFee.gt(0) ? [{ description: 'رسوم التوصيل', unitPrice: o.deliveryFee, quantity: 1, lineTotal: o.deliveryFee }] : []),
+              ],
             },
           },
         });
@@ -167,6 +171,7 @@ export class OrdersService {
                 addressId: o.addressId,
                 deviceId: device.id,
                 kind: 'INSTALLATION',
+                serviceFee: await feeForNewRequest(tx, 'INSTALLATION', { fromStoreOrder: true }),
                 source: 'CUSTOMER_APP',
                 status: 'PENDING',
                 description: `تركيب جهاز من ${o.number}`,

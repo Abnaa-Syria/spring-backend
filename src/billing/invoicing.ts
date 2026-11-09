@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { PaymentMethod, Prisma } from '@prisma/client';
 import { nextDocumentNumber } from '../common/document-number.js';
 import { normalizeLines, recordMovement } from '../inventory/stock-ledger.js';
+import { SERVICE_KIND_FEE_LABEL, feeToInvoice } from '../zones/pricing.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -38,7 +39,8 @@ export async function issueVisitInvoice(tx: Tx, input: IssueVisitInvoiceInput) {
   if (already) throw new ConflictException(`تم إصدار فاتورة لهذه الزيارة بالفعل (${already.number})`);
 
   const lines = normalizeLines(input.items);
-  if (lines.length === 0) throw new BadRequestException('أضف منتجاً واحداً على الأقل');
+  const fee = await feeToInvoice(tx, request);
+  if (lines.length === 0 && fee.lte(0)) throw new BadRequestException('أضف منتجاً واحداً على الأقل');
 
   const products = await tx.product.findMany({ where: { id: { in: lines.map((l) => l.productId) } } });
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -54,7 +56,7 @@ export async function issueVisitInvoice(tx: Tx, input: IssueVisitInvoiceInput) {
     const unitPrice = byId.get(l.productId)!.price;
     return { ...l, unitPrice, lineTotal: unitPrice.mul(l.quantity), description: byId.get(l.productId)!.nameAr };
   });
-  const total = priced.reduce((s, l) => s.plus(l.lineTotal), new Prisma.Decimal(0));
+  const total = priced.reduce((s, l) => s.plus(l.lineTotal), fee);
 
   if (input.payment.method !== 'CASH' && !input.payment.reference && !input.payment.receiptFileId) {
     throw new BadRequestException('الدفع الإلكتروني يحتاج رقم مرجع التحويل أو صورة الإيصال');
@@ -71,15 +73,18 @@ export async function issueVisitInvoice(tx: Tx, input: IssueVisitInvoiceInput) {
       idempotencyKey: input.idempotencyKey,
       issuedById: input.actorUserId,
       items: {
-        create: priced.map((l) => ({
-          productId: l.productId, description: l.description, unitPrice: l.unitPrice, quantity: l.quantity, lineTotal: l.lineTotal,
-        })),
+        create: [
+          ...(fee.gt(0) ? [{ description: SERVICE_KIND_FEE_LABEL[request.kind], unitPrice: fee, quantity: 1, lineTotal: fee }] : []),
+          ...priced.map((l) => ({
+            productId: l.productId, description: l.description, unitPrice: l.unitPrice, quantity: l.quantity, lineTotal: l.lineTotal,
+          })),
+        ],
       },
     },
     include: { items: true },
   });
 
-  for (const item of invoice.items) {
+  for (const item of invoice.items.filter((i) => i.productId != null)) {
     await recordMovement(tx, {
       type: 'SALE',
       productId: item.productId!,

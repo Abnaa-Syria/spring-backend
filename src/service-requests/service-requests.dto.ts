@@ -1,8 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import {
-  IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, Matches, MinLength,
-} from 'class-validator';
+import { IsBoolean, IsDateString, IsEnum, IsInt, IsNumber, IsOptional, IsString, Matches, Max, Min, MinLength } from 'class-validator';
 import { ServiceKind, ServicePriority, ServiceStatus } from '@prisma/client';
 import { PageQuery } from '../common/pagination.js';
 
@@ -33,6 +31,18 @@ export class CreateServiceRequestDto {
 
   @ApiPropertyOptional() @IsOptional() @IsString()
   description?: string;
+
+  @ApiPropertyOptional({ description: 'Visit fee; defaults to the price list for the kind (0 for warranty visits)' })
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100000)
+  serviceFee?: number;
+}
+
+export class ServiceFeeDto {
+  @ApiProperty() @Type(() => Number) @IsNumber() @Min(0) @Max(100000)
+  serviceFee: number;
+
+  @ApiProperty() @IsString() @MinLength(3)
+  reason: string;
 }
 
 export class AssignDto {

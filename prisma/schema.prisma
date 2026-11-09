@@ -167,6 +167,19 @@ model Setting {
   @@map("settings")
 }
 
+/// Coverage and delivery pricing per governorate. A governorate without a row is open with no delivery fee.
+model ServiceZone {
+  governorate      String   @id @db.VarChar(40)
+  serviceEnabled   Boolean  @default(true) /// visits can be booked here
+  deliveryEnabled  Boolean  @default(true) /// store orders can be delivered here
+  deliveryFee      Decimal  @default(0) @db.Decimal(10, 2)
+  freeDeliveryOver Decimal? @db.Decimal(12, 2) /// overrides the global free-delivery threshold
+  deliveryDays     Int? /// expected delivery time shown to the customer
+  updatedAt        DateTime @updatedAt
+
+  @@map("service_zones")
+}
+
 // ───────────────────────── Identity & RBAC ─────────────────────────
 
 model User {
@@ -342,12 +355,13 @@ model Address {
 // ───────────────────────── Technicians ─────────────────────────
 
 model Technician {
-  id          Int      @id @default(autoincrement())
-  userId      Int      @unique
-  code        String   @unique
-  serviceArea String?
-  isAvailable Boolean  @default(true)
-  createdAt   DateTime @default(now())
+  id           Int      @id @default(autoincrement())
+  userId       Int      @unique
+  code         String   @unique
+  serviceArea  String?
+  governorates Json? /// governorates this technician covers, e.g. ["القاهرة","الجيزة"]
+  isAvailable  Boolean  @default(true)
+  createdAt    DateTime @default(now())
 
   user            User                       @relation(fields: [userId], references: [id])
   specializations TechnicianSpecialization[]
@@ -514,6 +528,7 @@ model ServiceRequest {
   addressId     Int
   kind          ServiceKind
   priority      ServicePriority @default(NORMAL)
+  serviceFee    Decimal?        @db.Decimal(10, 2) /// visit fee locked when booked; null = current price for the kind
   source        RequestSource
   status        ServiceStatus   @default(PENDING)
   preferredDate DateTime?       @db.Date

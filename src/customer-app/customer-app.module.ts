@@ -85,7 +85,7 @@ export class CustomerAppController {
   @Delete('favorites/:productId') @HttpCode(204)
   async removeFavorite(@CurrentUser() u: AuthUser, @Param('productId', ParseIntPipe) id: number) { await this.commerce.setFavorite(u.id, id, false); }
 
-  @Get('cart') cart(@CurrentUser() u: AuthUser) { return this.commerce.cart(u.id); }
+  @Get('cart') cart(@CurrentUser() u: AuthUser, @Query('addressId') addressId?: string) { return this.commerce.cart(u.id, addressId ? Number(addressId) || undefined : undefined); }
   @Put('cart/items/:productId')
   setCartItem(@CurrentUser() u: AuthUser, @Param('productId', ParseIntPipe) id: number, @Body() dto: CartItemDto) {
     return this.commerce.setCartItem(u.id, id, dto.quantity);

@@ -7,9 +7,10 @@ import { notify } from '../notifications/notifications.js';
 import { notifyCustomer } from '../notifications/notify-customer.js';
 import { toPage } from '../common/pagination.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { currentServiceFee } from '../zones/pricing.js';
 import { OPEN_STATUSES } from '../technicians/technicians.service.js';
 import {
-  AssignDto, CreateServiceRequestDto, ScheduleDto, ServiceRequestQuery,
+  AssignDto, CreateServiceRequestDto, ScheduleDto, ServiceFeeDto, ServiceRequestQuery,
 } from './service-requests.dto.js';
 
 export const SERVICE_KIND_AR: Record<ServiceKind, string> = {
@@ -113,6 +114,7 @@ export class ServiceRequestsService {
       return tx.serviceRequest.create({
         data: {
           number,
+          serviceFee: dto.serviceFee ?? (await currentServiceFee(tx, dto.kind)),
           customerId: dto.customerId,
           addressId: dto.addressId,
           deviceId: dto.deviceId,
@@ -136,8 +138,22 @@ export class ServiceRequestsService {
    * Technicians who fit the request, with their load on the visit day.
    * The office still picks manually; this only filters and informs.
    */
+  /** Changes the visit fee before the invoice is issued (e.g. a warranty visit becomes free). */
+  async setServiceFee(id: number, dto: ServiceFeeDto, actorId: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.serviceRequest.findUniqueOrThrow({ where: { id }, include: { invoice: { select: { id: true } } } });
+      if (r.invoice) throw new ConflictException('اتعملت فاتورة للزيارة دي بالفعل؛ عدّل من الفاتورة');
+      if (r.status === 'CANCELLED') throw new ConflictException('الطلب ملغي');
+      await tx.serviceRequest.update({ where: { id }, data: { serviceFee: dto.serviceFee } });
+      await tx.auditLog.create({
+        data: { actorId, action: 'service.fee', entity: 'ServiceRequest', entityId: String(id), data: { from: r.serviceFee?.toString() ?? null, to: dto.serviceFee, reason: dto.reason } },
+      });
+      return { id, serviceFee: dto.serviceFee };
+    });
+  }
+
   async eligibleTechnicians(id: number) {
-    const r = await this.prisma.serviceRequest.findUniqueOrThrow({ where: { id } });
+    const r = await this.prisma.serviceRequest.findUniqueOrThrow({ where: { id }, include: { address: { select: { governorate: true } } } });
     const specialization = requiredSpecialization(r.kind, r.priority);
     const day = r.scheduledAt ?? r.preferredDate ?? new Date();
     const dayStart = new Date(day);
@@ -151,7 +167,7 @@ export class ServiceRequestsService {
         specializations: { some: { specialization } },
       },
       select: {
-        id: true, code: true, serviceArea: true,
+        id: true, code: true, serviceArea: true, governorates: true,
         user: { select: { name: true, phone: true } },
         specializations: { select: { specialization: true } },
         requests: {
@@ -172,13 +188,17 @@ export class ServiceRequestsService {
             name: t.user.name,
             phone: t.user.phone,
             serviceArea: t.serviceArea,
+            governorates: Array.isArray(t.governorates) ? (t.governorates as string[]) : [],
+            coversArea: Array.isArray(t.governorates) && (t.governorates as string[]).includes(r.address.governorate),
             specializations: t.specializations.map((s) => s.specialization),
             openTasks: t.requests.length,
             tasksThatDay: sameDay.length,
             scheduleThatDay: sameDay.map((x) => ({ number: x.number, scheduledAt: x.scheduledAt, kind: x.kind })),
           };
         })
-        .sort((a, b) => a.tasksThatDay - b.tasksThatDay || a.openTasks - b.openTasks),
+        // Technicians covering the customer's governorate first, then the least busy.
+        .sort((a, b) => Number(b.coversArea) - Number(a.coversArea) || a.tasksThatDay - b.tasksThatDay || a.openTasks - b.openTasks),
+      governorate: r.address.governorate,
     };
   }
 

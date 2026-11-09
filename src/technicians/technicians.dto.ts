@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
+import { EGYPT_GOVERNORATES } from '../common/governorates.js';
 import {
-  ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsOptional, IsString, Matches, MinLength,
+  ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsOptional, IsString, Matches, MinLength,
 } from 'class-validator';
 import { Specialization } from '@prisma/client';
 import { EG_PHONE } from '../common/validation.js';
@@ -25,6 +26,10 @@ export class CreateTechnicianDto {
 
   @ApiPropertyOptional() @IsOptional() @IsString()
   serviceArea?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Governorates this technician covers' })
+  @IsOptional() @IsArray() @ArrayMaxSize(27) @IsIn(EGYPT_GOVERNORATES as unknown as string[], { each: true, message: 'محافظة غير معروفة' })
+  governorates?: string[];
 
   @ApiProperty({ enum: Specialization, isArray: true })
   @IsArray() @ArrayNotEmpty() @IsEnum(Specialization, { each: true })

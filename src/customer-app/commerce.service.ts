@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { nextDocumentNumber } from '../common/document-number.js';
 import { PageQuery, toPage } from '../common/pagination.js';
 import { notifyStaff } from '../notifications/notifications.js';
+import { deliveryQuote } from '../zones/pricing.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CustomerAppService } from './customer-app.service.js';
 import { CheckoutDto, ShopQuery } from './dto.js';
@@ -129,7 +130,8 @@ export class CommerceService {
 
   // ── Cart ──
 
-  async cart(userId: number) {
+  /** Cart with the delivery fee for the chosen address (or the default one). */
+  async cart(userId: number, addressId?: number) {
     const c = await this.customers.customerOf(userId);
     const cart = await this.prisma.cart.findUnique({
       where: { customerId: c.id },
@@ -143,7 +145,16 @@ export class CommerceService {
       lineTotal: i.product.price.mul(i.quantity),
     }));
     const subtotal = items.filter((i) => i.available).reduce((s, i) => s.plus(i.lineTotal), new Prisma.Decimal(0));
-    return { items, subtotal, discount: 0, deliveryFee: 0, total: subtotal, loyaltyPoints: c.loyaltyPoints };
+    const address = await this.prisma.address.findFirst({
+      where: { customerId: c.id, archivedAt: null, ...(addressId ? { id: addressId } : {}) },
+      orderBy: [{ isDefault: 'desc' }, { id: 'desc' }],
+    });
+    const delivery = address ? await deliveryQuote(this.prisma, address.governorate, subtotal) : null;
+    const deliveryFee = new Prisma.Decimal(delivery?.fee ?? 0);
+    return {
+      items, subtotal, discount: 0, deliveryFee, total: subtotal.plus(deliveryFee), loyaltyPoints: c.loyaltyPoints,
+      delivery: delivery && { ...delivery, addressId: address!.id },
+    };
   }
 
   async setCartItem(userId: number, productId: number, quantity: number) {
@@ -189,6 +200,9 @@ export class CommerceService {
       const lines = (cart?.items ?? []).filter((i) => i.product.isActive && i.product.isSoldOnline);
       if (!lines.length) throw new BadRequestException('السلة فارغة');
       const subtotal = lines.reduce((s, i) => s.plus(i.product.price.mul(i.quantity)), new Prisma.Decimal(0));
+      const quote = await deliveryQuote(tx, address.governorate, subtotal);
+      if (!quote.available) throw new BadRequestException(`للأسف لسه مش بنوصّل لمحافظة ${address.governorate}`);
+      const deliveryFee = new Prisma.Decimal(quote.fee);
       const created = await tx.order.create({
         data: {
           number: await nextDocumentNumber(tx, 'ORD'),
@@ -196,7 +210,8 @@ export class CommerceService {
           addressId: address.id,
           paymentMethod: dto.paymentMethod,
           subtotal,
-          total: subtotal,
+          deliveryFee,
+          total: subtotal.plus(deliveryFee),
           notes: dto.notes,
           idempotencyKey: dto.idempotencyKey,
           items: {

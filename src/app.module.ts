@@ -13,6 +13,7 @@ import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { LegalModule } from './legal/legal.module.js';
 import { GeoModule } from './geo/geo.module.js';
+import { ZonesModule } from './zones/zones.module.js';
 import { CustomerAppModule } from './customer-app/customer-app.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { CustomersModule } from './customers/customers.module.js';
@@ -52,6 +53,7 @@ import { UsersModule } from './users/users.module.js';
     SettingsModule,
     LegalModule,
     GeoModule,
+    ZonesModule,
   ],
   controllers: [HealthController, DashboardController],
   providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],

@@ -8,6 +8,7 @@ import type { AddressDto } from '../customers/customers.dto.js';
 import { FilesService } from '../files/files.service.js';
 import { scheduleAfterVisit } from '../maintenance/schedule.js';
 import { notifyStaff } from '../notifications/notifications.js';
+import { SERVICE_KIND_FEE_LABEL, feeToInvoice } from '../zones/pricing.js';
 import { notifyCustomer } from '../notifications/notify-customer.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OPEN_STATUSES } from '../technicians/technicians.service.js';
@@ -98,7 +99,8 @@ export class TechnicianAppService {
       },
     });
     if (!r) throw new NotFoundException();
-    return r;
+    // The fee the invoice will add on top of the products (locked at booking).
+    return { ...r, visitFee: (await feeToInvoice(this.prisma, r)).toNumber(), visitFeeLabel: SERVICE_KIND_FEE_LABEL[r.kind] };
   }
 
   async updateStatus(userId: number, id: number, status: FieldStatus) {

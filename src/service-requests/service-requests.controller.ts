@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePermissions } from '../common/auth.decorators.js';
 import type { AuthUser } from '../common/auth.decorators.js';
 import {
-  AssignDto, CancelDto, CreateServiceRequestDto, ScheduleDto, ServiceRequestQuery,
+  AssignDto, CancelDto, CreateServiceRequestDto, ScheduleDto, ServiceFeeDto, ServiceRequestQuery,
 } from './service-requests.dto.js';
 import { ServiceRequestsService } from './service-requests.service.js';
 
@@ -49,6 +49,13 @@ export class ServiceRequestsController {
   @RequirePermissions('service.write')
   schedule(@Param('id', ParseIntPipe) id: number, @Body() dto: ScheduleDto, @CurrentUser() user: AuthUser) {
     return this.svc.schedule(id, dto, user.id);
+  }
+
+  /** Visit fee before invoicing (e.g. free under warranty). */
+  @Put(':id/service-fee')
+  @RequirePermissions('service.write')
+  setServiceFee(@Param('id', ParseIntPipe) id: number, @Body() dto: ServiceFeeDto, @CurrentUser() user: AuthUser) {
+    return this.svc.setServiceFee(id, dto, user.id);
   }
 
   @Post(':id/cancel')
