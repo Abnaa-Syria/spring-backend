@@ -11,3 +11,7 @@ coverage/
 
 # Uploaded files
 storage/
+
+# Firebase service-account key (push notifications)
+firebase-service-account*.json
+*-firebase-adminsdk-*.json

@@ -250,7 +250,7 @@ export class CustomerAppService {
       await tx.serviceRequest.update({ where: { id }, data: { status: 'CANCELLED', cancelReason: note } });
       await tx.serviceAssignment.updateMany({ where: { requestId: id, unassignedAt: null }, data: { unassignedAt: new Date() } });
       await tx.serviceStatusHistory.create({ data: { requestId: id, fromStatus: r.status, toStatus: 'CANCELLED', changedById: userId, note } });
-      if (r.technician) await notify(tx, r.technician.userId, 'تم إلغاء مهمة', `${r.number} — ألغاها العميل`, { serviceRequestId: id });
+      if (r.technician) await notify(tx, r.technician.userId, 'تم إلغاء مهمة', `${r.number} — ألغاها العميل`, { serviceRequestId: id, type: 'cancelled' });
       return { id, status: 'CANCELLED' as const };
     });
   }

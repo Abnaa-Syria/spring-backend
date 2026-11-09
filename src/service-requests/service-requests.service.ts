@@ -225,7 +225,7 @@ export class ServiceRequestsService {
         await notify(tx, tech.userId, 'مهمة جديدة', `${r.number} — ${SERVICE_KIND_AR[r.kind]}`, { serviceRequestId: id });
         if (r.technicianId) {
           const prev = await tx.technician.findUniqueOrThrow({ where: { id: r.technicianId } });
-          await notify(tx, prev.userId, 'تم سحب مهمة', `${r.number} اتنقلت لفني آخر`, { serviceRequestId: id });
+          await notify(tx, prev.userId, 'تم سحب مهمة', `${r.number} اتنقلت لفني آخر`, { serviceRequestId: id, type: 'withdrawn' });
         }
       }
       return { id, technicianId: dto.technicianId, status: 'ASSIGNED' as const };

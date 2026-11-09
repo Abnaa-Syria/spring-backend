@@ -185,6 +185,7 @@ model User {
   customer      Customer?
   technician    Technician?
   notifications Notification[]
+  pushTokens    PushToken[]
 
   createdRequests    ServiceRequest[]       @relation("RequestCreatedBy")
   statusChanges      ServiceStatusHistory[]
@@ -925,11 +926,29 @@ model Notification {
   body      String    @db.Text
   data      Json?
   readAt    DateTime?
+  /// When the push was sent (or skipped). Null = not yet handled by the push dispatcher.
+  pushedAt  DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+  @@index([pushedAt])
   @@map("notifications")
+}
+
+/// FCM registration token of a signed-in device (customer or technician app).
+model PushToken {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  token      String   @unique @db.VarChar(512)
+  platform   String   @db.VarChar(16) // android | ios
+  app        String   @db.VarChar(16) // customer | technician
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_tokens")
 }
 
 model AuditLog {
