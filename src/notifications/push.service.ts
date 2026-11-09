@@ -97,7 +97,11 @@ export class PushService implements OnModuleInit {
       tokens,
       notification: { title: n.title, body: n.body },
       data,
-      android: { priority: 'high', notification: { channelId: 'spring_default', sound: 'default' } },
+      android: {
+        priority: 'high',
+        // Monochrome status-bar icon bundled in both apps (res/drawable-*/ic_stat_notification.png) + brand blue.
+        notification: { channelId: 'spring_default', sound: 'default', icon: 'ic_stat_notification', color: '#2E508F' },
+      },
       apns: { payload: { aps: { sound: 'default' } } },
     });
     const dead = res.responses.flatMap((r, i) => (!r.success && DEAD_TOKEN.has(r.error?.code ?? '') ? [tokens[i]] : []));
