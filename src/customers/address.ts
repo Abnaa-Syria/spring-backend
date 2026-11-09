@@ -15,7 +15,16 @@ export async function replaceAddress(
 ) {
   const old = await tx.address.findFirstOrThrow({ where: { id: addressId, customerId, archivedAt: null } });
   const created = await tx.address.create({
-    data: { ...dto, label: dto.label ?? old.label, customerId, isDefault: dto.isDefault ?? old.isDefault, createdById: actorId },
+    data: {
+      ...dto,
+      label: dto.label ?? old.label,
+      // A text-only edit keeps the pin; a new pin replaces it and an explicit null removes it.
+      latitude: dto.latitude !== undefined ? dto.latitude : old.latitude,
+      longitude: dto.longitude !== undefined ? dto.longitude : old.longitude,
+      customerId,
+      isDefault: dto.isDefault ?? old.isDefault,
+      createdById: actorId,
+    },
   });
   await tx.address.update({
     where: { id: old.id },
