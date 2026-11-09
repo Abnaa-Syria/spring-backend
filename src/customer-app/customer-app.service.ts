@@ -6,7 +6,8 @@ import { nextDocumentNumber } from '../common/document-number.js';
 import { PageQuery, toPage } from '../common/pagination.js';
 import { AddressDto } from '../customers/customers.dto.js';
 import { replaceAddress } from '../customers/address.js';
-import { notify } from '../notifications/notifications.js';
+import { notify, notifyStaff } from '../notifications/notifications.js';
+import { SERVICE_KIND_AR } from '../service-requests/service-requests.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CustomerServiceRequestDto, RateDto, ScopeQuery, UpdateMeDto } from './dto.js';
 
@@ -166,7 +167,7 @@ export class CustomerAppService {
 
     return this.prisma.$transaction(async (tx) => {
       const number = await nextDocumentNumber(tx, 'SR');
-      return tx.serviceRequest.create({
+      const created = await tx.serviceRequest.create({
         data: {
           number,
           customerId: c.id,
@@ -185,6 +186,13 @@ export class CustomerAppService {
         },
         select: { id: true, number: true, status: true },
       });
+      await notifyStaff(
+        tx, 'service.assign',
+        dto.kind === 'FAULT_REPORT' ? 'بلاغ عطل جديد من التطبيق' : 'طلب خدمة جديد من التطبيق',
+        `${number} — ${SERVICE_KIND_AR[dto.kind]} — ${c.name}`,
+        { serviceRequestId: created.id },
+      );
+      return created;
     });
   }
 
@@ -251,6 +259,7 @@ export class CustomerAppService {
       await tx.serviceAssignment.updateMany({ where: { requestId: id, unassignedAt: null }, data: { unassignedAt: new Date() } });
       await tx.serviceStatusHistory.create({ data: { requestId: id, fromStatus: r.status, toStatus: 'CANCELLED', changedById: userId, note } });
       if (r.technician) await notify(tx, r.technician.userId, 'تم إلغاء مهمة', `${r.number} — ألغاها العميل`, { serviceRequestId: id, type: 'cancelled' });
+      await notifyStaff(tx, 'service.read', 'العميل ألغى طلب خدمة', `${r.number} — ${c.name}${reason ? ` — ${reason}` : ''}`, { serviceRequestId: id });
       return { id, status: 'CANCELLED' as const };
     });
   }

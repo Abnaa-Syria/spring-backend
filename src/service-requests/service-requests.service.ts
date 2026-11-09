@@ -12,7 +12,7 @@ import {
   AssignDto, CreateServiceRequestDto, ScheduleDto, ServiceRequestQuery,
 } from './service-requests.dto.js';
 
-const SERVICE_KIND_AR: Record<ServiceKind, string> = {
+export const SERVICE_KIND_AR: Record<ServiceKind, string> = {
   INSTALLATION: 'تركيب فلتر جديد',
   PERIODIC_MAINTENANCE: 'صيانة دورية',
   CARTRIDGE_REPLACEMENT: 'تغيير شمعات',

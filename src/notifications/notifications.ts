@@ -12,3 +12,15 @@ export function notify(db: Db, userId: number, title: string, body: string, data
     data: { userId, title, body, data: data as Prisma.InputJsonValue | undefined },
   });
 }
+
+/** Notifies every active dashboard user whose roles grant `permission` (shown in the dashboard bell). */
+export async function notifyStaff(db: Db, permission: string, title: string, body: string, data?: Record<string, unknown>) {
+  const users = await db.user.findMany({
+    where: { type: 'STAFF', isActive: true, roles: { some: { role: { permissions: { some: { permission: { code: permission } } } } } } },
+    select: { id: true },
+  });
+  if (!users.length) return;
+  await db.notification.createMany({
+    data: users.map((u) => ({ userId: u.id, title, body, data: data as Prisma.InputJsonValue | undefined })),
+  });
+}

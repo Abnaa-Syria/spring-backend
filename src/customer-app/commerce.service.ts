@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { nextDocumentNumber } from '../common/document-number.js';
 import { PageQuery, toPage } from '../common/pagination.js';
+import { notifyStaff } from '../notifications/notifications.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CustomerAppService } from './customer-app.service.js';
 import { CheckoutDto, ShopQuery } from './dto.js';
@@ -211,6 +212,7 @@ export class CommerceService {
         },
       });
       await tx.cartItem.deleteMany({ where: { cartId: cart!.id } });
+      await notifyStaff(tx, 'order.read', 'طلب شراء جديد من المتجر', `${created.number} — ${c.name} — ${subtotal} ج.م`, { orderId: created.id });
       return created;
     });
     return this.order(userId, order.id);
@@ -259,6 +261,7 @@ export class CommerceService {
       if (o.status !== 'NEW') throw new ConflictException('لا يمكن إلغاء الطلب بعد بدء تجهيزه، تواصل مع خدمة العملاء');
       await tx.order.update({ where: { id }, data: { status: 'CANCELLED' } });
       await tx.orderStatusHistory.create({ data: { orderId: id, fromStatus: 'NEW', toStatus: 'CANCELLED', changedById: userId, note: 'إلغاء من العميل' } });
+      await notifyStaff(tx, 'order.read', 'العميل ألغى طلب شراء', `${o.number} — ${c.name}`, { orderId: id });
       return { id, status: 'CANCELLED' as const };
     });
   }

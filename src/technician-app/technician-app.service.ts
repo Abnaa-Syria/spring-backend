@@ -7,6 +7,7 @@ import { replaceAddress } from '../customers/address.js';
 import type { AddressDto } from '../customers/customers.dto.js';
 import { FilesService } from '../files/files.service.js';
 import { scheduleAfterVisit } from '../maintenance/schedule.js';
+import { notifyStaff } from '../notifications/notifications.js';
 import { notifyCustomer } from '../notifications/notify-customer.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OPEN_STATUSES } from '../technicians/technicians.service.js';
@@ -172,6 +173,8 @@ export class TechnicianAppService {
         data: { requestId: id, fromStatus: r.status, toStatus: 'COMPLETED', changedById: userId, note: dto.notes },
       });
       await notifyCustomer(tx, r.customerId, 'تمت الخدمة بنجاح', `${r.number} — قيّم تجربتك مع الفني`, { serviceRequestId: id });
+      const techName = (await tx.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? '';
+      await notifyStaff(tx, 'service.read', 'تم إنهاء زيارة', `${r.number} — الفني ${techName}`, { serviceRequestId: id });
       let nextMaintenanceAt: Date | undefined;
       if (r.deviceId) {
         const record = await tx.maintenanceRecord.create({
@@ -242,7 +245,10 @@ export class TechnicianAppService {
       const available = balance.minus(await pendingHandovers(tx, t.id));
       const amount = new Prisma.Decimal(dto.amount);
       if (amount.gt(available)) throw new ConflictException(`المبلغ أكبر من النقدية المتاحة (${available})`);
-      return tx.cashHandover.create({ data: { technicianId: t.id, amount, note: dto.note } });
+      const h = await tx.cashHandover.create({ data: { technicianId: t.id, amount, note: dto.note } });
+      const techName = (await tx.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? '';
+      await notifyStaff(tx, 'custody.approve', 'توريد نقدية بانتظار المراجعة', `${techName} — ${amount} ج.م`, { handoverId: h.id, technicianId: t.id });
+      return h;
     });
   }
 
