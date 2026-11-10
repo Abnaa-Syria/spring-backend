@@ -153,7 +153,7 @@ export class ServiceRequestsService {
   }
 
   async eligibleTechnicians(id: number) {
-    const r = await this.prisma.serviceRequest.findUniqueOrThrow({ where: { id }, include: { address: { select: { governorate: true } } } });
+    const r = await this.prisma.serviceRequest.findUniqueOrThrow({ where: { id }, include: { address: { select: { governorate: true, areaId: true, area: true } } } });
     const specialization = requiredSpecialization(r.kind, r.priority);
     const day = r.scheduledAt ?? r.preferredDate ?? new Date();
     const dayStart = new Date(day);
@@ -167,7 +167,7 @@ export class ServiceRequestsService {
         specializations: { some: { specialization } },
       },
       select: {
-        id: true, code: true, serviceArea: true, governorates: true,
+        id: true, code: true, serviceArea: true, governorates: true, areaIds: true,
         user: { select: { name: true, phone: true } },
         specializations: { select: { specialization: true } },
         requests: {
@@ -190,6 +190,7 @@ export class ServiceRequestsService {
             serviceArea: t.serviceArea,
             governorates: Array.isArray(t.governorates) ? (t.governorates as string[]) : [],
             coversArea: Array.isArray(t.governorates) && (t.governorates as string[]).includes(r.address.governorate),
+            coversExactArea: !!r.address.areaId && Array.isArray(t.areaIds) && (t.areaIds as number[]).includes(r.address.areaId),
             specializations: t.specializations.map((s) => s.specialization),
             openTasks: t.requests.length,
             tasksThatDay: sameDay.length,
@@ -197,8 +198,10 @@ export class ServiceRequestsService {
           };
         })
         // Technicians covering the customer's governorate first, then the least busy.
-        .sort((a, b) => Number(b.coversArea) - Number(a.coversArea) || a.tasksThatDay - b.tasksThatDay || a.openTasks - b.openTasks),
+        .sort((a, b) => Number(b.coversExactArea) - Number(a.coversExactArea) || Number(b.coversArea) - Number(a.coversArea)
+          || a.tasksThatDay - b.tasksThatDay || a.openTasks - b.openTasks),
       governorate: r.address.governorate,
+      area: r.address.area,
     };
   }
 

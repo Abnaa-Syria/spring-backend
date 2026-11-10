@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { AddressDto } from './customers.dto.js';
+import { resolveAddressArea } from '../zones/pricing.js';
 
 /**
  * Addresses are never overwritten: the old row is archived and linked to its replacement.
@@ -14,9 +15,12 @@ export async function replaceAddress(
   actorId: number,
 ) {
   const old = await tx.address.findFirstOrThrow({ where: { id: addressId, customerId, archivedAt: null } });
+  dto = await resolveAddressArea(tx, dto);
+  const keepArea = dto.areaId === undefined && dto.governorate === old.governorate && (dto.area ?? null) === old.area;
   const created = await tx.address.create({
     data: {
       ...dto,
+      areaId: dto.areaId ?? (keepArea ? old.areaId : null),
       label: dto.label ?? old.label,
       // A text-only edit keeps the pin; a new pin replaces it and an explicit null removes it.
       latitude: dto.latitude !== undefined ? dto.latitude : old.latitude,

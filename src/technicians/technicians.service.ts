@@ -9,7 +9,7 @@ import { CreateTechnicianDto, TechnicianQuery, UpdateTechnicianDto } from './tec
 export const OPEN_STATUSES: ServiceStatus[] = ['ASSIGNED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'];
 
 const select = {
-  id: true, code: true, serviceArea: true, governorates: true, isAvailable: true, createdAt: true,
+  id: true, code: true, serviceArea: true, governorates: true, areaIds: true, isAvailable: true, createdAt: true,
   user: { select: { id: true, name: true, username: true, phone: true, isActive: true } },
   specializations: { select: { specialization: true } },
   _count: { select: { requests: { where: { status: { in: OPEN_STATUSES } } } } },
@@ -27,6 +27,7 @@ const shape = (t: Row) => ({
   isAvailable: t.isAvailable,
   serviceArea: t.serviceArea,
   governorates: Array.isArray(t.governorates) ? (t.governorates as string[]) : [],
+  areaIds: Array.isArray(t.areaIds) ? (t.areaIds as number[]) : [],
   specializations: t.specializations.map((s) => s.specialization),
   openTasks: t._count.requests,
   createdAt: t.createdAt,
@@ -113,6 +114,7 @@ export class TechniciansService {
         code: dto.code,
         serviceArea: dto.serviceArea,
         governorates: dto.governorates ?? [],
+        areaIds: dto.areaIds ?? [],
         user: {
           create: { type: 'TECHNICIAN', name: dto.name, username: dto.username, phone: dto.phone, passwordHash },
         },
@@ -131,6 +133,7 @@ export class TechniciansService {
         code: dto.code,
         serviceArea: dto.serviceArea,
         ...(dto.governorates !== undefined && { governorates: dto.governorates }),
+        ...(dto.areaIds !== undefined && { areaIds: dto.areaIds }),
         isAvailable: dto.isAvailable,
         user: { update: { name: dto.name, phone: dto.phone, isActive: dto.isActive } },
         ...(dto.specializations && {

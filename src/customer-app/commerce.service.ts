@@ -149,7 +149,7 @@ export class CommerceService {
       where: { customerId: c.id, archivedAt: null, ...(addressId ? { id: addressId } : {}) },
       orderBy: [{ isDefault: 'desc' }, { id: 'desc' }],
     });
-    const delivery = address ? await deliveryQuote(this.prisma, address.governorate, subtotal) : null;
+    const delivery = address ? await deliveryQuote(this.prisma, address.governorate, subtotal, address.areaId) : null;
     const deliveryFee = new Prisma.Decimal(delivery?.fee ?? 0);
     return {
       items, subtotal, discount: 0, deliveryFee, total: subtotal.plus(deliveryFee), loyaltyPoints: c.loyaltyPoints,
@@ -200,8 +200,8 @@ export class CommerceService {
       const lines = (cart?.items ?? []).filter((i) => i.product.isActive && i.product.isSoldOnline);
       if (!lines.length) throw new BadRequestException('السلة فارغة');
       const subtotal = lines.reduce((s, i) => s.plus(i.product.price.mul(i.quantity)), new Prisma.Decimal(0));
-      const quote = await deliveryQuote(tx, address.governorate, subtotal);
-      if (!quote.available) throw new BadRequestException(`للأسف لسه مش بنوصّل لمحافظة ${address.governorate}`);
+      const quote = await deliveryQuote(tx, address.governorate, subtotal, address.areaId);
+      if (!quote.available) throw new BadRequestException(`للأسف لسه مش بنوصّل لـ${quote.area ? `منطقة ${quote.area}` : `محافظة ${address.governorate}`}`);
       const deliveryFee = new Prisma.Decimal(quote.fee);
       const created = await tx.order.create({
         data: {

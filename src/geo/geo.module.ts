@@ -2,7 +2,8 @@ import { Controller, Get, Injectable, Logger, Module, Query, ServiceUnavailableE
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsLatitude, IsLongitude } from 'class-validator';
-import { EGYPT_GOVERNORATES, matchGovernorate } from '../common/governorates.js';
+import { matchGovernorate } from '../common/governorates.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { Public } from '../common/auth.decorators.js';
 
 class ReverseQuery {
@@ -64,13 +65,13 @@ export class GeoService {
 @ApiTags('geo')
 @Controller('geo')
 export class GeoController {
-  constructor(private readonly geo: GeoService) {}
+  constructor(private readonly geo: GeoService, private readonly prisma: PrismaService) {}
 
-  /** The fixed governorate list for address forms. */
+  /** Active governorates (managed from the dashboard) for address forms. */
   @Public()
   @Get('governorates')
-  governorates() {
-    return EGYPT_GOVERNORATES;
+  async governorates() {
+    return (await this.prisma.governorate.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { name: true } })).map((g) => g.name);
   }
 
   /** Address fields for a map point (any signed-in user: customer, technician, office). */

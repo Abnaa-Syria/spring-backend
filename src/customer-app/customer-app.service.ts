@@ -7,7 +7,7 @@ import { PageQuery, toPage } from '../common/pagination.js';
 import { AddressDto } from '../customers/customers.dto.js';
 import { replaceAddress } from '../customers/address.js';
 import { notify, notifyStaff } from '../notifications/notifications.js';
-import { assertServiceArea, currentServiceFee } from '../zones/pricing.js';
+import { assertServiceArea, currentServiceFee, resolveAddressArea } from '../zones/pricing.js';
 import { SERVICE_KIND_AR } from '../service-requests/service-requests.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CustomerServiceRequestDto, RateDto, ScopeQuery, UpdateMeDto } from './dto.js';
@@ -80,7 +80,7 @@ export class CustomerAppService {
       const count = await tx.address.count({ where: { customerId: c.id, archivedAt: null } });
       const isDefault = dto.isDefault || count === 0;
       if (isDefault) await tx.address.updateMany({ where: { customerId: c.id }, data: { isDefault: false } });
-      return tx.address.create({ data: { ...dto, isDefault, customerId: c.id, createdById: userId } });
+      return tx.address.create({ data: { ...(await resolveAddressArea(tx, dto)), isDefault, customerId: c.id, createdById: userId } });
     });
   }
 
@@ -152,7 +152,7 @@ export class CustomerAppService {
     const c = await this.customerOf(userId);
     const address = await this.prisma.address.findFirst({ where: { id: dto.addressId, customerId: c.id, archivedAt: null } });
     if (!address) throw new BadRequestException('العنوان غير موجود');
-    await assertServiceArea(this.prisma, address.governorate);
+    await assertServiceArea(this.prisma, address.governorate, address.areaId);
     if (dto.deviceId && !(await this.prisma.customerDevice.count({ where: { id: dto.deviceId, customerId: c.id } }))) {
       throw new BadRequestException('الجهاز غير موجود');
     }

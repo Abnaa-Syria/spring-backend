@@ -35,6 +35,10 @@ export class AddressDto {
   @ApiPropertyOptional() @IsOptional() @IsString()
   details?: string;
 
+  @ApiPropertyOptional({ description: 'Area picked from the governorate list (GET /coverage)' })
+  @IsOptional() @IsInt()
+  areaId?: number;
+
   @ApiPropertyOptional() @IsOptional() @IsLatitude()
   latitude?: number;
 

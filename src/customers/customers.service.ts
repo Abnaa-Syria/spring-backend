@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { toPage } from '../common/pagination.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { replaceAddress } from './address.js';
+import { resolveAddressArea } from '../zones/pricing.js';
 import {
   AddressDto, CreateCustomerDto, CreateDeviceDto, CustomerQuery, UpdateCustomerDto,
 } from './customers.dto.js';
@@ -82,7 +83,8 @@ export class CustomersService {
     });
   }
 
-  create({ address, ...dto }: CreateCustomerDto) {
+  async create({ address, ...dto }: CreateCustomerDto) {
+    if (address) address = await resolveAddressArea(this.prisma, address);
     return this.prisma.customer.create({
       data: { ...dto, addresses: address && { create: { ...address, isDefault: true } } },
       include: { addresses: true },
@@ -98,7 +100,7 @@ export class CustomersService {
       if (dto.isDefault) {
         await tx.address.updateMany({ where: { customerId }, data: { isDefault: false } });
       }
-      return tx.address.create({ data: { ...dto, customerId, createdById: actorId } });
+      return tx.address.create({ data: { ...(await resolveAddressArea(tx, dto)), customerId, createdById: actorId } });
     });
   }
 
