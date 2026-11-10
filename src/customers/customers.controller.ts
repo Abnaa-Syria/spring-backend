@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query, HttpCode } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePermissions } from '../common/auth.decorators.js';
 import type { AuthUser } from '../common/auth.decorators.js';
 import {
-  AddressDto, CreateCustomerDto, CreateDeviceDto, CustomerQuery, UpdateCustomerDto,
+  AddressDto, AppAccessDto, CreateCustomerDto, CreateDeviceDto, CustomerQuery, UpdateCustomerDto,
 } from './customers.dto.js';
 import { CustomersService } from './customers.service.js';
 
@@ -35,6 +35,20 @@ export class CustomersController {
   @RequirePermissions('customer.write')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateCustomerDto) {
     return this.svc.update(id, dto);
+  }
+
+  @Post(':id/app-account/status')
+  @HttpCode(200)
+  @RequirePermissions('customer.write')
+  setAppAccess(@Param('id', ParseIntPipe) id: number, @Body() dto: AppAccessDto, @CurrentUser() user: AuthUser) {
+    return this.svc.setAppAccess(id, dto.active, user.id);
+  }
+
+  @Post(':id/app-account/sign-out')
+  @HttpCode(200)
+  @RequirePermissions('customer.write')
+  signOutEverywhere(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.svc.signOutEverywhere(id, user.id);
   }
 
   @Post(':id/addresses')

@@ -91,3 +91,8 @@ export class CustomerQuery extends PageQuery {
   @ApiPropertyOptional({ description: 'Name, phone or legacy id' }) @IsOptional() @IsString()
   search?: string;
 }
+
+export class AppAccessDto {
+  @ApiProperty({ description: 'false suspends the app login and signs the customer out' }) @IsBoolean()
+  active: boolean;
+}

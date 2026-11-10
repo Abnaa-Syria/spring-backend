@@ -197,7 +197,7 @@ export class CustomerAuthService {
       // different national ID belongs to someone else on a shared number: leave it alone.
       const match =
         candidates.find((c) => c.nationalIdHash === idHash) ?? candidates.find((c) => c.nationalIdHash === null);
-      const user = await tx.user.create({ data: { type: 'CUSTOMER', name: match?.name ?? name, phone } });
+      const user = await tx.user.create({ data: { type: 'CUSTOMER', name: match?.name ?? name, phone, lastLoginAt: new Date() } });
       const idFields = protectNationalId(nationalId, this.hmacKey, this.encKey);
 
       let customer;

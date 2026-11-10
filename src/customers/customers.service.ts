@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { toPage } from '../common/pagination.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -43,8 +43,8 @@ export class CustomersService {
     return toPage(items, total, q);
   }
 
-  get(id: number) {
-    return this.prisma.customer.findUniqueOrThrow({
+  async get(id: number) {
+    const c = await this.prisma.customer.findUniqueOrThrow({
       where: { id },
       select: {
         id: true, name: true, phone: true, altPhone: true, legacyCustomerId: true,
@@ -79,8 +79,39 @@ export class CustomersService {
           take: 20,
           select: { id: true, number: true, status: true, total: true, issuedAt: true, serviceRequestId: true, orderId: true },
         },
+        user: { select: { isActive: true, phone: true, lastLoginAt: true, createdAt: true } },
       },
     });
+    const { user, ...rest } = c;
+    const sessions = user ? await this.prisma.session.count({ where: { userId: c.userId!, revokedAt: null, expiresAt: { gt: new Date() } } }) : 0;
+    return { ...rest, appAccount: user && { ...user, activeSessions: sessions } };
+  }
+
+  /** Suspends or re-activates the customer's app login. Suspending signs them out everywhere. */
+  async setAppAccess(id: number, active: boolean, actorId: number) {
+    const c = await this.prisma.customer.findUniqueOrThrow({ where: { id } });
+    if (!c.userId) throw new BadRequestException('العميل ده لسه معملش حساب على التطبيق');
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: c.userId }, data: { isActive: active } }),
+      ...(active ? [] : [
+        this.prisma.session.updateMany({ where: { userId: c.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
+        this.prisma.pushToken.deleteMany({ where: { userId: c.userId } }),
+      ]),
+      this.prisma.auditLog.create({ data: { actorId, action: active ? 'customer.app_enabled' : 'customer.app_suspended', entity: 'Customer', entityId: String(id) } }),
+    ]);
+    return this.get(id);
+  }
+
+  /** Ends every app session (e.g. a lost phone); the customer signs in again with an SMS code. */
+  async signOutEverywhere(id: number, actorId: number) {
+    const c = await this.prisma.customer.findUniqueOrThrow({ where: { id } });
+    if (!c.userId) throw new BadRequestException('العميل ده لسه معملش حساب على التطبيق');
+    await this.prisma.$transaction([
+      this.prisma.session.updateMany({ where: { userId: c.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
+      this.prisma.pushToken.deleteMany({ where: { userId: c.userId } }),
+      this.prisma.auditLog.create({ data: { actorId, action: 'customer.app_signout', entity: 'Customer', entityId: String(id) } }),
+    ]);
+    return this.get(id);
   }
 
   async create({ address, ...dto }: CreateCustomerDto) {
@@ -91,8 +122,18 @@ export class CustomersService {
     });
   }
 
-  update(id: number, { address: _ignored, ...dto }: UpdateCustomerDto) {
-    return this.prisma.customer.update({ where: { id }, data: dto });
+  /** A new mobile number also becomes the customer's app login. */
+  async update(id: number, { address: _ignored, ...dto }: UpdateCustomerDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const c = await tx.customer.findUniqueOrThrow({ where: { id } });
+      if (dto.phone && dto.phone !== c.phone && c.userId) {
+        const taken = await tx.user.findFirst({ where: { phone: dto.phone, id: { not: c.userId } } });
+        if (taken) throw new ConflictException('الرقم ده مستخدم في حساب تاني على التطبيق');
+        await tx.user.update({ where: { id: c.userId }, data: { phone: dto.phone } });
+      }
+      if (dto.name && c.userId) await tx.user.update({ where: { id: c.userId }, data: { name: dto.name } });
+      return tx.customer.update({ where: { id }, data: dto });
+    });
   }
 
   async addAddress(customerId: number, dto: AddressDto, actorId: number) {
