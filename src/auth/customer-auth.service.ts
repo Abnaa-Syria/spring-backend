@@ -174,16 +174,20 @@ export class CustomerAuthService {
    * with this mobile number, the account is linked to it so the customer immediately sees their devices
    * and upcoming maintenance. Linking requires the phone (proven by OTP) to match; a matching national ID
    * on a record with a different phone is NOT linked automatically.
+   * The national ID is optional; when given it is validated and used to pick the right record.
    */
-  async register(phone: string, code: string, name: string, nationalId: string, userAgent?: string) {
-    if (!isValidNationalId(nationalId)) throw new BadRequestException('الرقم القومي غير صحيح');
+  async register(phone: string, code: string, name: string, nationalId: string | undefined, userAgent?: string) {
+    const nid = nationalId?.trim() || undefined;
+    if (nid && !isValidNationalId(nid)) throw new BadRequestException('الرقم القومي غير صحيح');
     if (await this.customerUser(phone)) throw new ConflictException('هذا الرقم مسجل بالفعل، سجّل الدخول');
 
-    const idHash = nationalIdHash(nationalId, this.hmacKey);
-    const byNationalId = await this.prisma.customer.findUnique({ where: { nationalIdHash: idHash } });
-    if (byNationalId?.userId) throw new ConflictException('الرقم القومي مسجل بحساب آخر، تواصل مع خدمة العملاء');
-    if (byNationalId && byNationalId.phone !== phone && byNationalId.altPhone !== phone) {
-      throw new ConflictException('الرقم القومي مسجل برقم موبايل مختلف، تواصل مع خدمة العملاء لتحديث رقمك');
+    const idHash = nid ? nationalIdHash(nid, this.hmacKey) : null;
+    if (idHash) {
+      const byNationalId = await this.prisma.customer.findUnique({ where: { nationalIdHash: idHash } });
+      if (byNationalId?.userId) throw new ConflictException('الرقم القومي مسجل بحساب آخر، تواصل مع خدمة العملاء');
+      if (byNationalId && byNationalId.phone !== phone && byNationalId.altPhone !== phone) {
+        throw new ConflictException('الرقم القومي مسجل برقم موبايل مختلف، تواصل مع خدمة العملاء لتحديث رقمك');
+      }
     }
 
     await this.verify(phone, 'REGISTER', code);
@@ -193,12 +197,15 @@ export class CustomerAuthService {
         where: { userId: null, OR: [{ phone }, { altPhone: phone }] },
         orderBy: { id: 'asc' },
       });
-      // Prefer the record carrying this national ID, then one without any ID. A record with a
+      // With a national ID: prefer the record carrying it, then one without any ID. A record with a
       // different national ID belongs to someone else on a shared number: leave it alone.
-      const match =
-        candidates.find((c) => c.nationalIdHash === idHash) ?? candidates.find((c) => c.nationalIdHash === null);
+      // Without one: prefer a record without an ID; if this phone has exactly one record, it is theirs
+      // (the phone is proven by OTP).
+      const match = idHash
+        ? (candidates.find((c) => c.nationalIdHash === idHash) ?? candidates.find((c) => c.nationalIdHash === null))
+        : (candidates.find((c) => c.nationalIdHash === null) ?? (candidates.length === 1 ? candidates[0] : undefined));
       const user = await tx.user.create({ data: { type: 'CUSTOMER', name: match?.name ?? name, phone, lastLoginAt: new Date() } });
-      const idFields = protectNationalId(nationalId, this.hmacKey, this.encKey);
+      const idFields = nid ? protectNationalId(nid, this.hmacKey, this.encKey) : {};
 
       let customer;
       if (match) {

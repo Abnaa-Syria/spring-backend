@@ -44,6 +44,12 @@ const C = reg.accessToken;
 const otpC = await call('', 'POST', '/auth/customer/otp', { phone: phoneC, purpose: 'REGISTER' });
 await call('', 'POST', '/auth/customer/register', { phone: phoneC, code: otpC.devCode, name: 'منتحل', nationalId: nidA }, [409]);
 
+// National ID is optional: sign-up with none (and with an empty string) works
+const regNoId = await call('', 'POST', '/auth/customer/register', { phone: phoneC, code: otpC.devCode, name: 'بدون رقم قومي', nationalId: '' });
+check('sign-up without national ID', !!regNoId?.accessToken);
+const meNoId = await call(regNoId.accessToken, 'GET', '/customer/me');
+check('no national ID stored', meNoId.nationalIdLast4 == null);
+
 const me = await call(C, 'GET', '/customer/me');
 check('profile keeps legacy name, shows next maintenance', me.name === `عميل قديم ${s}` && !!me.nextMaintenance, me.name);
 const adminView = await call(A, 'GET', `/customers/${legacy.id}`);

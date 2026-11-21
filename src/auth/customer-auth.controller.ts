@@ -1,5 +1,6 @@
 import { Body, Controller, Headers, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
 import { OtpPurpose } from '@prisma/client';
 import { CurrentUser, Public, UserTypes } from '../common/auth.decorators.js';
@@ -28,8 +29,13 @@ class RegisterDto extends OtpLoginDto {
   @ApiProperty() @IsString() @MinLength(2)
   name: string;
 
-  @ApiProperty({ example: '29001011234567' }) @IsString() @Length(14, 14, { message: 'الرقم القومي 14 رقم' })
-  nationalId: string;
+  /** Optional. Empty string is treated as not given. */
+  @ApiPropertyOptional({ example: '29001011234567' })
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? undefined : value))
+  @IsOptional()
+  @IsString()
+  @Length(14, 14, { message: 'الرقم القومي 14 رقم' })
+  nationalId?: string;
 }
 
 class DeleteAccountDto {
