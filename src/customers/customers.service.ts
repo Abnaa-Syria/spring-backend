@@ -5,26 +5,43 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { replaceAddress } from './address.js';
 import { resolveAddressArea } from '../zones/pricing.js';
 import {
-  AddressDto, CreateCustomerDto, CreateDeviceDto, CustomerQuery, UpdateCustomerDto,
+  ActivityQuery, AddressDto, CreateActivityDto, CreateCustomerDto, CreateDeviceDto, CustomerQuery, UpdateCustomerDto,
 } from './customers.dto.js';
 
 const activeAddresses = { where: { archivedAt: null }, orderBy: { isDefault: 'desc' } } as const;
+
+/** Search box: name / phone (partial), card number / contract number / serial / legacy id (exact). */
+export function customerSearchWhere(raw: string): Prisma.CustomerWhereInput {
+  const q = raw.trim();
+  return {
+    OR: [
+      { name: { contains: q } },
+      { phone: { contains: q } },
+      { altPhone: { contains: q } },
+      { legacyCustomerId: q },
+      { devices: { some: { OR: [{ legacyDeviceId: q }, { contractNumber: q }, { serialNumber: q }] } } },
+    ],
+  };
+}
 
 @Injectable()
 export class CustomersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(q: CustomerQuery) {
-    const where: Prisma.CustomerWhereInput = q.search
-      ? {
-          OR: [
-            { name: { contains: q.search } },
-            { phone: { contains: q.search } },
-            { altPhone: { contains: q.search } },
-            { legacyCustomerId: q.search },
-          ],
-        }
-      : {};
+    const flag: Record<string, Prisma.CustomerWhereInput> = {
+      blacklisted: { isBlacklisted: true },
+      external: { devices: { some: { isExternal: true } } },
+      installments: { devices: { some: { paymentType: 'INSTALLMENTS' } } },
+      app: { userId: { not: null } },
+    };
+    const where: Prisma.CustomerWhereInput = {
+      AND: [
+        q.search ? customerSearchWhere(q.search) : {},
+        q.line ? { devices: { some: { line: q.line } } } : {},
+        q.flag ? flag[q.flag] : {},
+      ],
+    };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.customer.findMany({
         where,
@@ -33,8 +50,9 @@ export class CustomersService {
         orderBy: { id: 'desc' },
         select: {
           id: true, name: true, phone: true, altPhone: true, legacyCustomerId: true,
-          userId: true, createdAt: true,
+          userId: true, isBlacklisted: true, createdAt: true,
           addresses: { ...activeAddresses, take: 1, select: { governorate: true, city: true, area: true } },
+          devices: { orderBy: { id: 'asc' }, select: { legacyDeviceId: true, line: true, isExternal: true, contractedAt: true, installedAt: true } },
           _count: { select: { devices: true, serviceRequests: true, orders: true } },
         },
       }),
@@ -43,15 +61,21 @@ export class CustomersService {
     return toPage(items, total, q);
   }
 
+  async lines() {
+    const rows = await this.prisma.customerDevice.groupBy({ by: ['line'], where: { line: { not: null } }, _count: { _all: true }, orderBy: { line: 'asc' } });
+    return rows.map((r) => ({ line: r.line!, devices: r._count._all }));
+  }
+
   async get(id: number) {
     const c = await this.prisma.customer.findUniqueOrThrow({
       where: { id },
       select: {
         id: true, name: true, phone: true, altPhone: true, legacyCustomerId: true,
         nationalIdLast4: true, loyaltyPoints: true, userId: true, createdAt: true,
+        notes: true, isBlacklisted: true, blacklistReason: true,
         addresses: activeAddresses,
         devices: {
-          orderBy: { id: 'desc' },
+          orderBy: { id: 'asc' },
           include: {
             product: { select: { id: true, nameAr: true, sku: true } },
             cartridges: {
@@ -59,6 +83,14 @@ export class CustomersService {
               orderBy: { stage: 'asc' },
               include: { product: { select: { nameAr: true } } },
             },
+            installmentPlan: { include: { installments: { orderBy: { seq: 'asc' } } } },
+            maintenance: {
+              where: { OR: [{ tdsIn: { not: null } }, { tdsOut: { not: null } }] },
+              orderBy: { performedAt: 'desc' },
+              take: 12,
+              select: { id: true, performedAt: true, tdsIn: true, tdsOut: true },
+            },
+            _count: { select: { activities: true } },
           },
         },
         serviceRequests: {
@@ -85,6 +117,39 @@ export class CustomersService {
     const { user, ...rest } = c;
     const sessions = user ? await this.prisma.session.count({ where: { userId: c.userId!, revokedAt: null, expiresAt: { gt: new Date() } } }) : 0;
     return { ...rest, appAccount: user && { ...user, activeSessions: sessions } };
+  }
+
+  /** The customer's activity log (calls, visits, collections, complaints…), newest first. */
+  async activities(customerId: number, q: ActivityQuery) {
+    const where: Prisma.CustomerActivityWhereInput = { customerId, deviceId: q.deviceId, kind: q.kind };
+    const [items, total, last] = await this.prisma.$transaction([
+      this.prisma.customerActivity.findMany({
+        where,
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        skip: q.skip,
+        take: q.pageSize,
+        select: {
+          id: true, deviceId: true, occurredAt: true, kind: true, text: true, amount: true, staffName: true, isLegacy: true,
+          createdBy: { select: { name: true } },
+        },
+      }),
+      this.prisma.customerActivity.count({ where }),
+      this.prisma.customerActivity.findFirst({ where: { customerId }, orderBy: { occurredAt: 'desc' }, select: { occurredAt: true } }),
+    ]);
+    return { ...toPage(items, total, q), lastActivityAt: last?.occurredAt ?? null };
+  }
+
+  async addActivity(customerId: number, dto: CreateActivityDto, actorId: number) {
+    await this.prisma.customer.findUniqueOrThrow({ where: { id: customerId }, select: { id: true } });
+    if (dto.deviceId) await this.prisma.customerDevice.findFirstOrThrow({ where: { id: dto.deviceId, customerId } });
+    const actor = await this.prisma.user.findUniqueOrThrow({ where: { id: actorId }, select: { id: true, name: true } });
+    return this.prisma.customerActivity.create({
+      data: {
+        customerId, deviceId: dto.deviceId, kind: dto.kind, text: dto.text.trim(), amount: dto.amount,
+        occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : new Date(),
+        createdById: actor.id, staffName: actor.name.slice(0, 80),
+      },
+    });
   }
 
   /** Suspends or re-activates the customer's app login. Suspending signs them out everywhere. */

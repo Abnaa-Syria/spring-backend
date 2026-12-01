@@ -3,7 +3,8 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePermissions } from '../common/auth.decorators.js';
 import type { AuthUser } from '../common/auth.decorators.js';
 import {
-  AddressDto, AppAccessDto, CreateCustomerDto, CreateDeviceDto, CustomerQuery, UpdateCustomerDto,
+  ActivityQuery, AddressDto, AppAccessDto, CreateActivityDto, CreateCustomerDto, CreateDeviceDto, CustomerQuery,
+  UpdateCustomerDto,
 } from './customers.dto.js';
 import { CustomersService } from './customers.service.js';
 
@@ -19,10 +20,30 @@ export class CustomersController {
     return this.svc.list(q);
   }
 
+  /** Route lines that devices belong to (filter options). */
+  @Get('lines')
+  @RequirePermissions('customer.read')
+  lines() {
+    return this.svc.lines();
+  }
+
   @Get(':id')
   @RequirePermissions('customer.read')
   get(@Param('id', ParseIntPipe) id: number) {
     return this.svc.get(id);
+  }
+
+  @Get(':id/activities')
+  @RequirePermissions('customer.read')
+  activities(@Param('id', ParseIntPipe) id: number, @Query() q: ActivityQuery) {
+    return this.svc.activities(id, q);
+  }
+
+  /** Logs a call / note on the customer. Call-center staff can do this with read access. */
+  @Post(':id/activities')
+  @RequirePermissions('customer.read')
+  addActivity(@Param('id', ParseIntPipe) id: number, @Body() dto: CreateActivityDto, @CurrentUser() user: AuthUser) {
+    return this.svc.addActivity(id, dto, user.id);
   }
 
   @Post()

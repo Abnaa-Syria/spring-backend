@@ -2,6 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePermissions } from '../common/auth.decorators.js';
 import type { AuthUser } from '../common/auth.decorators.js';
+import { customerSearchWhere } from '../customers/customers.service.js';
 import { setting } from '../maintenance/schedule.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -168,7 +169,7 @@ export class DashboardController {
     const [customers, requests, orders, invoices] = await Promise.all([
       can('customer.read')
         ? this.prisma.customer.findMany({
-            where: { OR: [{ name: { contains: q } }, { phone: { contains: q } }, { altPhone: { contains: q } }, { legacyCustomerId: q }] },
+            where: customerSearchWhere(q),
             select: { id: true, name: true, phone: true },
             take,
           })

@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { ActivityKind } from '@prisma/client';
 import {
-  IsBoolean, IsDateString, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Matches, MinLength,
-  ValidateNested,
+  IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsLatitude, IsLongitude, IsNumber, IsOptional, IsString, Matches,
+  MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
 import { PageQuery } from '../common/pagination.js';
 import { EG_PHONE } from '../common/validation.js';
@@ -64,7 +65,16 @@ export class CreateCustomerDto {
   address?: AddressDto;
 }
 
-export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {}
+export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000)
+  notes?: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean()
+  isBlacklisted?: boolean;
+
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(190)
+  blacklistReason?: string;
+}
 
 export class CreateDeviceDto {
   @ApiPropertyOptional() @IsOptional() @IsInt()
@@ -88,8 +98,40 @@ export class CreateDeviceDto {
 }
 
 export class CustomerQuery extends PageQuery {
-  @ApiPropertyOptional({ description: 'Name, phone or legacy id' }) @IsOptional() @IsString()
+  @ApiPropertyOptional({ description: 'Name, phone, card number, contract number or legacy id' }) @IsOptional() @IsString()
   search?: string;
+
+  @ApiPropertyOptional({ description: 'Route line of any of the customer devices, e.g. "بحري"' }) @IsOptional() @IsString()
+  line?: string;
+
+  @ApiPropertyOptional({ enum: ['blacklisted', 'external', 'installments', 'app'] })
+  @IsOptional() @IsIn(['blacklisted', 'external', 'installments', 'app'])
+  flag?: 'blacklisted' | 'external' | 'installments' | 'app';
+}
+
+export class ActivityQuery extends PageQuery {
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt()
+  deviceId?: number;
+
+  @ApiPropertyOptional({ enum: ActivityKind }) @IsOptional() @IsEnum(ActivityKind)
+  kind?: ActivityKind;
+}
+
+export class CreateActivityDto {
+  @ApiProperty({ enum: ActivityKind }) @IsEnum(ActivityKind)
+  kind: ActivityKind;
+
+  @ApiProperty() @IsString() @MinLength(2) @MaxLength(5000)
+  text: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsInt()
+  deviceId?: number;
+
+  @ApiPropertyOptional({ description: 'Defaults to now' }) @IsOptional() @IsDateString()
+  occurredAt?: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+  amount?: number;
 }
 
 export class AppAccessDto {
