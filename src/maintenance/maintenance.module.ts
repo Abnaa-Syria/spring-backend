@@ -9,6 +9,7 @@ import { notify } from '../notifications/notifications.js';
 import { customerSearchWhere } from '../customers/customers.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { setting } from './schedule.js';
+import { stageName } from './stages.js';
 
 const DAY = 86_400_000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -28,31 +29,58 @@ export class MaintenanceService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Reminds customers (in the app) N days before their device maintenance or a cartridge change is due,
-   * and on the due day itself. Runs every morning; each device matches a given day window only once.
+   * Reminds customers (in the app) N days before their device maintenance, a stage change or an installment is due,
+   * and on the due day itself. One message per device naming every stage due that day. Runs every morning; each
+   * device matches a given day window only once. Devices with a visit already booked are skipped.
    */
   @Cron('0 9 * * *', { timeZone: 'Africa/Cairo' })
   async sendReminders() {
     const days = await setting(this.prisma, 'maintenance.reminderDays');
     const today = startOfDay(new Date());
+    const reachable = {
+      status: 'ACTIVE' as const,
+      customer: { userId: { not: null }, isBlacklisted: false },
+    };
     let sent = 0;
-    for (const [offset, label] of [[days, `بعد ${days} أيام`], [0, 'اليوم']] as const) {
+    for (const [offset, label] of [[days, `بعد ${days} أيام`], [0, 'النهارده']] as const) {
       const from = new Date(today.getTime() + offset * DAY);
       const to = new Date(from.getTime() + DAY);
       const devices = await this.prisma.customerDevice.findMany({
-        where: { status: 'ACTIVE', nextMaintenanceAt: { gte: from, lt: to }, customer: { userId: { not: null } } },
-        select: { id: true, modelName: true, customer: { select: { userId: true } } },
+        where: {
+          ...reachable,
+          serviceRequests: { none: { status: { notIn: ['COMPLETED', 'CANCELLED'] } } },
+          OR: [{ nextMaintenanceAt: { gte: from, lt: to } }, { cartridges: { some: { removedAt: null, nextDueAt: { gte: from, lt: to } } } }],
+        },
+        select: {
+          id: true, modelName: true, customer: { select: { userId: true } },
+          cartridges: { where: { removedAt: null, nextDueAt: { gte: from, lt: to } }, orderBy: { stage: 'asc' }, select: { stage: true } },
+        },
       });
       for (const d of devices) {
-        await notify(this.prisma, d.customer.userId!, 'موعد صيانة جهازك قرب', `${d.modelName} — موعد الصيانة ${label}. احجز زيارتك من التطبيق.`, { deviceId: d.id });
+        const stages = d.cartridges.map((c) => stageName(c.stage)).join(' + ');
+        await notify(
+          this.prisma, d.customer.userId!,
+          stages ? 'ميعاد تغيير المراحل قرب' : 'موعد صيانة جهازك قرب',
+          `${stages ? `${stages} في جهازك ${d.modelName}` : `صيانة جهازك ${d.modelName}`} — ${label}. احجز زيارتك من التطبيق.`,
+          { deviceId: d.id },
+        );
         sent++;
       }
-      const cartridges = await this.prisma.deviceCartridge.findMany({
-        where: { removedAt: null, nextDueAt: { gte: from, lt: to }, device: { status: 'ACTIVE', customer: { userId: { not: null } } } },
-        select: { deviceId: true, product: { select: { nameAr: true } }, device: { select: { modelName: true, customer: { select: { userId: true } } } } },
+
+      const installments = await this.prisma.installment.findMany({
+        where: {
+          dueAt: { gte: from, lt: to },
+          paidAmount: { lt: this.prisma.installment.fields.amount },
+          plan: { device: reachable },
+        },
+        select: { seq: true, amount: true, paidAmount: true, plan: { select: { deviceId: true, device: { select: { modelName: true, customer: { select: { userId: true } } } } } } },
       });
-      for (const c of cartridges) {
-        await notify(this.prisma, c.device.customer.userId!, 'موعد تغيير الشمعات', `${c.product?.nameAr ?? 'الشمعة'} في ${c.device.modelName} — ${label}.`, { deviceId: c.deviceId });
+      for (const i of installments) {
+        await notify(
+          this.prisma, i.plan.device.customer.userId!, 'ميعاد القسط',
+          `القسط ${i.seq} لجهازك ${i.plan.device.modelName} (${i.amount.minus(i.paidAmount)} ج.م) مستحق ${label}.`,
+          { deviceId: i.plan.deviceId },
+        );
         sent++;
       }
     }

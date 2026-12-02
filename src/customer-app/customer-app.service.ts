@@ -6,6 +6,8 @@ import { nextDocumentNumber } from '../common/document-number.js';
 import { PageQuery, toPage } from '../common/pagination.js';
 import { AddressDto } from '../customers/customers.dto.js';
 import { replaceAddress } from '../customers/address.js';
+import { installmentSummary } from '../maintenance/installments.js';
+import { stageName } from '../maintenance/stages.js';
 import { notify, notifyStaff } from '../notifications/notifications.js';
 import { assertServiceArea, currentServiceFee, resolveAddressArea } from '../zones/pricing.js';
 import { SERVICE_KIND_AR } from '../service-requests/service-requests.service.js';
@@ -15,6 +17,19 @@ import { CustomerServiceRequestDto, RateDto, ScopeQuery, UpdateMeDto } from './d
 /** Visits the customer can still cancel themselves (the technician hasn't set off yet). */
 const CUSTOMER_CANCELLABLE: ServiceStatus[] = ['PENDING', 'SCHEDULED', 'ASSIGNED'];
 const OPEN: ServiceStatus[] = ['PENDING', 'SCHEDULED', 'ASSIGNED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'];
+
+/** A cartridge as the customer reads it: the office stage name when there is no catalog product. */
+const withStageName = <T extends { stage: number; product: { nameAr: string } | null }>(c: T) => ({
+  ...c,
+  product: { nameAr: c.product?.nameAr ?? stageName(c.stage) },
+});
+
+const installmentsSelect = {
+  select: {
+    total: true, downPayment: true, installmentCount: true, installmentAmount: true, startsAt: true,
+    installments: { orderBy: { seq: 'asc' }, select: { seq: true, dueAt: true, amount: true, paidAmount: true, paidAt: true } },
+  },
+} as const;
 
 const productCard = {
   select: { id: true, nameAr: true, sku: true, images: { take: 1, orderBy: { sortOrder: 'asc' }, select: { url: true } } },
@@ -35,16 +50,31 @@ export class CustomerAppService {
 
   async me(userId: number) {
     const c = await this.customerOf(userId);
-    const [devices, openRequests, orders, nextMaintenance] = await Promise.all([
+    const [devices, openRequests, orders, nextMaintenance, plans] = await Promise.all([
       this.prisma.customerDevice.count({ where: { customerId: c.id, status: 'ACTIVE' } }),
       this.prisma.serviceRequest.count({ where: { customerId: c.id, status: { in: OPEN } } }),
       this.prisma.order.count({ where: { customerId: c.id } }),
       this.prisma.customerDevice.findFirst({
         where: { customerId: c.id, status: 'ACTIVE', nextMaintenanceAt: { not: null } },
         orderBy: { nextMaintenanceAt: 'asc' },
-        select: { id: true, modelName: true, nextMaintenanceAt: true, product: productCard },
+        select: {
+          id: true, modelName: true, nextMaintenanceAt: true, product: productCard,
+          cartridges: { where: { removedAt: null, nextDueAt: { not: null } }, orderBy: { stage: 'asc' }, select: { stage: true, nextDueAt: true } },
+        },
+      }),
+      this.prisma.installmentPlan.findMany({
+        where: { device: { customerId: c.id, status: { not: 'REPLACED' } } },
+        select: { deviceId: true, ...installmentsSelect.select },
       }),
     ]);
+    // Stages due with the next maintenance (same day or earlier): what the visit will change.
+    const dueStages = nextMaintenance
+      ? nextMaintenance.cartridges.filter((k) => k.nextDueAt! <= nextMaintenance.nextMaintenanceAt!).map((k) => stageName(k.stage))
+      : [];
+    const summaries = plans.map((p) => ({ deviceId: p.deviceId, ...installmentSummary(p)! })).filter((p) => p.remaining.gt(0));
+    const nextInstallment = summaries
+      .filter((p) => p.next)
+      .sort((a, b) => a.next!.dueAt.getTime() - b.next!.dueAt.getTime())[0];
     return {
       id: c.id,
       name: c.name,
@@ -52,7 +82,14 @@ export class CustomerAppService {
       nationalIdLast4: c.nationalIdLast4,
       loyaltyPoints: c.loyaltyPoints,
       stats: { devices, openRequests, orders },
-      nextMaintenance,
+      nextMaintenance: nextMaintenance && { ...nextMaintenance, cartridges: undefined, dueStages },
+      installments: summaries.length
+        ? {
+            dueNow: summaries.reduce((t, p) => t.plus(p.dueNow), new Prisma.Decimal(0)),
+            remaining: summaries.reduce((t, p) => t.plus(p.remaining), new Prisma.Decimal(0)),
+            next: nextInstallment && { deviceId: nextInstallment.deviceId, ...nextInstallment.next },
+          }
+        : null,
     };
   }
 
@@ -105,14 +142,20 @@ export class CustomerAppService {
 
   async devices(userId: number) {
     const c = await this.customerOf(userId);
-    return this.prisma.customerDevice.findMany({
+    const devices = await this.prisma.customerDevice.findMany({
       where: { customerId: c.id, status: { not: 'REPLACED' } },
       orderBy: { id: 'desc' },
       include: {
         product: productCard,
         cartridges: { where: { removedAt: null }, orderBy: { stage: 'asc' }, include: { product: { select: { nameAr: true } } } },
+        installmentPlan: installmentsSelect,
       },
     });
+    return devices.map(({ installmentPlan, cartridges, ...d }) => ({
+      ...d,
+      cartridges: cartridges.map(withStageName),
+      installments: installmentSummary(installmentPlan),
+    }));
   }
 
   async device(userId: number, id: number) {
@@ -123,8 +166,11 @@ export class CustomerAppService {
         product: { select: { id: true, nameAr: true, sku: true, warrantyMonths: true, images: { orderBy: { sortOrder: 'asc' }, select: { url: true } } } },
         address: true,
         cartridges: { orderBy: [{ removedAt: 'asc' }, { stage: 'asc' }], include: { product: { select: { nameAr: true } } } },
+        installmentPlan: installmentsSelect,
+        _count: { select: { maintenance: true } },
         maintenance: {
-          orderBy: { performedAt: 'desc' },
+          orderBy: [{ performedAt: 'desc' }, { id: 'desc' }],
+          take: 50,
           include: {
             technician: { select: { code: true, user: { select: { name: true } } } },
             serviceRequest: {
@@ -143,7 +189,13 @@ export class CustomerAppService {
       },
     });
     if (!d) throw new NotFoundException();
-    return d;
+    const { installmentPlan, ...rest } = d;
+    return {
+      ...rest,
+      // Only the cartridges in the device now: the removed ones are already in the visit history.
+      cartridges: d.cartridges.filter((k) => !k.removedAt).map(withStageName),
+      installmentPlan: installmentPlan && { ...installmentPlan, ...installmentSummary(installmentPlan) },
+    };
   }
 
   // ── Service requests ──
