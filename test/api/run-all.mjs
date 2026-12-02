@@ -12,7 +12,7 @@ if (!password) {
 }
 const dir = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
-for (const suite of ['dispatch', 'field', 'files-leads', 'customer', 'maintenance', 'visit-card', 'follow-ups']) {
+for (const suite of ['dispatch', 'field', 'files-leads', 'customer', 'maintenance', 'visit-card', 'follow-ups', 'installments']) {
   let out = '';
   let crashed = false;
   try {

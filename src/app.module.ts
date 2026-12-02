@@ -9,6 +9,7 @@ import { TechnicianAppModule } from './technician-app/technician-app.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { PrismaExceptionFilter } from './common/prisma-exception.filter.js';
 import { FollowUpsModule } from './follow-ups/follow-ups.module.js';
+import { InstallmentsModule } from './installments/installments.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
@@ -51,6 +52,7 @@ import { UsersModule } from './users/users.module.js';
     OrdersModule,
     MaintenanceModule,
     FollowUpsModule,
+    InstallmentsModule,
     ReportsModule,
     SettingsModule,
     LegalModule,

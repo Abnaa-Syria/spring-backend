@@ -22,11 +22,11 @@ export function installmentSummary(plan: {
 }
 
 /**
- * Cash collected for a device's installments on a visit: pays the oldest open installments first and goes into
- * the technician's cash custody (like any visit collection).
+ * Cash collected for a device's installments: pays the oldest open installments first. Collected by a technician
+ * (on a visit or sent to collect) it goes into their cash custody; paid at the office it goes straight to the treasury.
  */
 export async function collectInstallments(tx: Tx, args: {
-  deviceId: number; amount: number; technicianId: number; actorUserId: number; at: Date; reference: string;
+  deviceId: number; amount: number; technicianId?: number | null; actorUserId: number; at: Date; reference: string; note?: string;
 }) {
   const plan = await tx.installmentPlan.findUnique({
     where: { deviceId: args.deviceId },
@@ -46,12 +46,12 @@ export async function collectInstallments(tx: Tx, args: {
     const paidAmount = i.paidAmount.plus(take);
     await tx.installment.update({
       where: { id: i.id },
-      data: { paidAmount, paidAt: paidAmount.gte(i.amount) ? args.at : i.paidAt, note: `تحصيل مع الزيارة ${args.reference}` },
+      data: { paidAmount, paidAt: paidAmount.gte(i.amount) ? args.at : i.paidAt, note: args.note ?? `تحصيل مع الزيارة ${args.reference}` },
     });
     left = left.minus(take);
     seqs.push(i.seq);
   }
-  await tx.cashLedgerEntry.create({
+  if (args.technicianId) await tx.cashLedgerEntry.create({
     data: {
       technicianId: args.technicianId, type: 'COLLECTION', amount,
       note: `أقساط ${args.reference}`, createdById: args.actorUserId,
