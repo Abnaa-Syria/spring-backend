@@ -153,6 +153,16 @@ enum ActivityKind {
   NOTE
 }
 
+/// Result of a follow-up call from the call center.
+enum CallOutcome {
+  BOOKED // a visit was booked
+  NO_ANSWER
+  POSTPONED // asked to be called on a later date
+  WRONG_NUMBER
+  SWITCHED_COMPANY // deals with another company now
+  REFUSED // does not want the change now
+}
+
 enum OtpPurpose {
   LOGIN
   REGISTER
@@ -540,6 +550,10 @@ model CustomerDevice {
   offer             String?            @db.VarChar(255)
   /// Stage changes are free until this date (offer on the contract).
   freeChangesUntil  DateTime?          @db.Date
+  /// Latest call, visit or collection on this device (from the activity log).
+  lastActivityAt    DateTime?
+  /// Not shown on the call-center list before this time (postponed / no answer).
+  followUpAt        DateTime?
   notes             String?            @db.Text
   createdAt         DateTime           @default(now())
 
@@ -555,6 +569,7 @@ model CustomerDevice {
   @@index([customerId])
   @@index([nextMaintenanceAt])
   @@index([line])
+  @@index([status, nextMaintenanceAt])
   @@map("customer_devices")
 }
 
@@ -1090,6 +1105,7 @@ model CustomerActivity {
   deviceId         Int?
   occurredAt       DateTime
   kind             ActivityKind
+  callOutcome      CallOutcome?
   text             String       @db.Text
   amount           Decimal?     @db.Decimal(12, 2)
   staffName        String?      @db.VarChar(80)

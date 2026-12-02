@@ -639,6 +639,11 @@ async function saveDevice(tx: Prisma.TransactionClient, customerId: number, d: B
       data: d.activities.slice(i, i + 1000).map((a) => ({ ...a, customerId, deviceId: device.id, isLegacy: true })),
     });
   }
+  // Last contact on the card (a newer one recorded in the new system is kept).
+  const lastAt = d.activities.reduce<Date | null>((m, a) => (!m || a.occurredAt > m ? a.occurredAt : m), null);
+  if (lastAt) {
+    await tx.$executeRaw`UPDATE customer_devices SET lastActivityAt = GREATEST(COALESCE(lastActivityAt, ${lastAt}), ${lastAt}) WHERE id = ${device.id}`;
+  }
   if (d.visits.length) {
     await tx.maintenanceRecord.createMany({
       data: d.visits.map((v) => ({ deviceId: device.id, performedAt: v.at, notes: v.text, tdsIn: v.tdsIn, tdsOut: v.tdsOut, isLegacy: true })),

@@ -3,6 +3,7 @@ import { Prisma, ServiceStatus } from '@prisma/client';
 import { issueVisitInvoice } from '../billing/invoicing.js';
 import { toPage } from '../common/pagination.js';
 import { cashBalance, pendingHandovers } from '../custody/cash-ledger.js';
+import { logActivity } from '../customers/activity.js';
 import { replaceAddress } from '../customers/address.js';
 import type { AddressDto } from '../customers/customers.dto.js';
 import { FilesService } from '../files/files.service.js';
@@ -241,21 +242,17 @@ export class TechnicianAppService {
         dto.tdsIn != null || dto.tdsOut != null ? `الأملاح: داخل ${dto.tdsIn ?? '—'} / خارج ${dto.tdsOut ?? '—'}` : '',
         dto.notes?.trim() ?? '',
       ].filter(Boolean);
-      await tx.customerActivity.create({
-        data: {
-          customerId: r.customerId, deviceId: r.deviceId, occurredAt: now, serviceRequestId: id,
-          kind: r.kind === 'INSTALLATION' ? 'INSTALLATION' : r.kind === 'FAULT_REPORT' ? 'COMPLAINT' : 'MAINTENANCE',
-          text: lines.join('\n'), amount: invoice?.status === 'ISSUED' ? invoice.total : null,
-          staffName: techName.slice(0, 80), createdById: userId,
-        },
+      await logActivity(tx, {
+        customerId: r.customerId, deviceId: r.deviceId, occurredAt: now, serviceRequestId: id,
+        kind: r.kind === 'INSTALLATION' ? 'INSTALLATION' : r.kind === 'FAULT_REPORT' ? 'COMPLAINT' : 'MAINTENANCE',
+        text: lines.join('\n'), amount: invoice?.status === 'ISSUED' ? invoice.total : null,
+        staffName: techName.slice(0, 80), createdById: userId,
       });
       if (installments) {
-        await tx.customerActivity.create({
-          data: {
-            customerId: r.customerId, deviceId: r.deviceId, occurredAt: now, serviceRequestId: id, kind: 'COLLECTION',
-            text: `تحصيل أقساط مع الزيارة ${r.number} (قسط ${installments.seqs.join('، ')}) — المتبقي ${installments.remaining} ج.م`,
-            amount: installments.amount, staffName: techName.slice(0, 80), createdById: userId,
-          },
+        await logActivity(tx, {
+          customerId: r.customerId, deviceId: r.deviceId, occurredAt: now, serviceRequestId: id, kind: 'COLLECTION',
+          text: `تحصيل أقساط مع الزيارة ${r.number} (قسط ${installments.seqs.join('، ')}) — المتبقي ${installments.remaining} ج.م`,
+          amount: installments.amount, staffName: techName.slice(0, 80), createdById: userId,
         });
       }
       return { id, status: 'COMPLETED' as const, nextMaintenanceAt, membraneAlert, installments };

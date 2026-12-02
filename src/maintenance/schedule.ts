@@ -14,6 +14,10 @@ export const MAINTENANCE_DEFAULTS = {
   'inventory.lowStockThreshold': 5,
   /** Salt reading (TDS, ppm) of the water OUT of the filter at or above which the membrane needs changing. 0 = off. */
   'maintenance.membraneTdsAlert': 100,
+  /** Call-center list: a device with no call, visit or collection for this many months counts as dormant. */
+  'followUp.dormantMonths': 18,
+  /** Call-center list: days before calling again after "no answer". */
+  'followUp.noAnswerDays': 2,
 } as const;
 
 export async function setting(tx: Tx, key: keyof typeof MAINTENANCE_DEFAULTS): Promise<number> {
