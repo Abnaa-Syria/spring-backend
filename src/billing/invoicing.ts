@@ -52,13 +52,19 @@ export async function issueVisitInvoice(tx: Tx, input: IssueVisitInvoiceInput) {
   const warehouse = await tx.warehouse.findUnique({ where: { technicianId: input.technicianId } });
   if (!warehouse) throw new BadRequestException('لا توجد عهدة مسجلة لهذا الفني');
 
+  // A device under a "free stage changes" offer gets its cartridges at no charge until the offer ends.
+  const device = request.deviceId ? await tx.customerDevice.findUnique({ where: { id: request.deviceId }, select: { freeChangesUntil: true } }) : null;
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const freeCartridges = !!device?.freeChangesUntil && device.freeChangesUntil >= today;
   const priced = lines.map((l) => {
-    const unitPrice = byId.get(l.productId)!.price;
+    const p = byId.get(l.productId)!;
+    const unitPrice = freeCartridges && p.type === 'CARTRIDGE' ? new Prisma.Decimal(0) : p.price;
     return { ...l, unitPrice, lineTotal: unitPrice.mul(l.quantity), description: byId.get(l.productId)!.nameAr };
   });
   const total = priced.reduce((s, l) => s.plus(l.lineTotal), fee);
 
-  if (input.payment.method !== 'CASH' && !input.payment.reference && !input.payment.receiptFileId) {
+  if (total.gt(0) && input.payment.method !== 'CASH' && !input.payment.reference && !input.payment.receiptFileId) {
     throw new BadRequestException('الدفع الإلكتروني يحتاج رقم مرجع التحويل أو صورة الإيصال');
   }
 
@@ -95,6 +101,9 @@ export async function issueVisitInvoice(tx: Tx, input: IssueVisitInvoiceInput) {
       createdById: input.actorUserId,
     });
   }
+
+  // Nothing to collect (free changes under an offer): the invoice still records the parts that left custody.
+  if (total.lte(0)) return tx.invoice.findUniqueOrThrow({ where: { id: invoice.id }, include: invoiceInclude });
 
   const isCash = input.payment.method === 'CASH';
   const payment = await tx.payment.create({

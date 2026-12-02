@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, ServiceStatus } from '@prisma/client';
 import { issueVisitInvoice } from '../billing/invoicing.js';
 import { toPage } from '../common/pagination.js';
@@ -6,7 +6,9 @@ import { cashBalance, pendingHandovers } from '../custody/cash-ledger.js';
 import { replaceAddress } from '../customers/address.js';
 import type { AddressDto } from '../customers/customers.dto.js';
 import { FilesService } from '../files/files.service.js';
-import { scheduleAfterVisit } from '../maintenance/schedule.js';
+import { collectInstallments, installmentSummary } from '../maintenance/installments.js';
+import { scheduleAfterVisit, setting } from '../maintenance/schedule.js';
+import { stageName } from '../maintenance/stages.js';
 import { notifyStaff } from '../notifications/notifications.js';
 import { SERVICE_KIND_FEE_LABEL, feeToInvoice } from '../zones/pricing.js';
 import { notifyCustomer } from '../notifications/notify-customer.js';
@@ -84,12 +86,19 @@ export class TechnicianAppService {
     const r = await this.prisma.serviceRequest.findFirst({
       where: { id, technicianId: t.id },
       include: {
-        customer: { select: { id: true, name: true, phone: true, altPhone: true } },
+        customer: { select: { id: true, name: true, phone: true, altPhone: true, isBlacklisted: true, blacklistReason: true, notes: true } },
         address: true,
         device: {
           include: {
             product: { select: { id: true, nameAr: true } },
             cartridges: { where: { removedAt: null }, orderBy: { stage: 'asc' } },
+            installmentPlan: { include: { installments: { orderBy: { seq: 'asc' } } } },
+            maintenance: {
+              where: { tdsOut: { not: null } },
+              orderBy: { performedAt: 'desc' },
+              take: 5,
+              select: { performedAt: true, tdsIn: true, tdsOut: true },
+            },
           },
         },
         invoice: { include: { items: true, payments: { select: { method: true, status: true, amount: true } } } },
@@ -99,8 +108,27 @@ export class TechnicianAppService {
       },
     });
     if (!r) throw new NotFoundException();
-    // The fee the invoice will add on top of the products (locked at booking).
-    return { ...r, visitFee: (await feeToInvoice(this.prisma, r)).toNumber(), visitFeeLabel: SERVICE_KIND_FEE_LABEL[r.kind] };
+    const recentActivity = await this.prisma.customerActivity.findMany({
+      where: { customerId: r.customerId, ...(r.deviceId && { OR: [{ deviceId: r.deviceId }, { deviceId: null }] }) },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      take: 8,
+      select: { occurredAt: true, kind: true, text: true, amount: true, staffName: true },
+    });
+    const { device, ...rest } = r;
+    return {
+      ...rest,
+      device: device && (({ installmentPlan, maintenance, ...d }) => ({
+        ...d,
+        cartridges: d.cartridges.map((c) => ({ ...c, name: stageName(c.stage) })),
+        installments: installmentSummary(installmentPlan),
+        tdsReadings: maintenance,
+      }))(device),
+      recentActivity,
+      membraneTdsAlert: await setting(this.prisma, 'maintenance.membraneTdsAlert'),
+      // The fee the invoice will add on top of the products (locked at booking).
+      visitFee: (await feeToInvoice(this.prisma, r)).toNumber(),
+      visitFeeLabel: SERVICE_KIND_FEE_LABEL[r.kind],
+    };
   }
 
   async updateStatus(userId: number, id: number, status: FieldStatus) {
@@ -177,16 +205,60 @@ export class TechnicianAppService {
       await notifyCustomer(tx, r.customerId, 'تمت الخدمة بنجاح', `${r.number} — قيّم تجربتك مع الفني`, { serviceRequestId: id });
       const techName = (await tx.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? '';
       await notifyStaff(tx, 'service.read', 'تم إنهاء زيارة', `${r.number} — الفني ${techName}`, { serviceRequestId: id });
+      const stages = [...new Set(dto.stagesChanged ?? [])].sort((a, b) => a - b);
       let nextMaintenanceAt: Date | undefined;
+      let membraneAlert = false;
+      let installments: Awaited<ReturnType<typeof collectInstallments>> | undefined;
       if (r.deviceId) {
         const record = await tx.maintenanceRecord.create({
-          data: { deviceId: r.deviceId, serviceRequestId: id, technicianId: t.id, performedAt: now, notes: dto.notes },
+          data: {
+            deviceId: r.deviceId, serviceRequestId: id, technicianId: t.id, performedAt: now, notes: dto.notes,
+            tdsIn: dto.tdsIn, tdsOut: dto.tdsOut,
+          },
         });
         nextMaintenanceAt = await scheduleAfterVisit(tx, {
-          deviceId: r.deviceId, serviceRequestId: id, maintenanceRecordId: record.id, performedAt: now,
+          deviceId: r.deviceId, serviceRequestId: id, maintenanceRecordId: record.id, performedAt: now, stagesChanged: stages,
+        });
+        if (dto.installmentCollected) {
+          installments = await collectInstallments(tx, {
+            deviceId: r.deviceId, amount: dto.installmentCollected, technicianId: t.id, actorUserId: userId, at: now, reference: r.number,
+          });
+        }
+        const threshold = await setting(tx, 'maintenance.membraneTdsAlert');
+        membraneAlert = threshold > 0 && dto.tdsOut != null && dto.tdsOut >= threshold && !stages.includes(4);
+        if (membraneAlert) {
+          await notifyStaff(tx, 'service.read', 'الأملاح عالية: الممبرين محتاجة تتغير', `${r.number} — قراءة الخارج ${dto.tdsOut}`, { serviceRequestId: id });
+        }
+      } else if (dto.installmentCollected || stages.length || dto.tdsOut != null || dto.tdsIn != null) {
+        throw new BadRequestException('الزيارة دي مش مربوطة بجهاز: اربطها بجهاز العميل من المكتب الأول');
+      }
+
+      // The visit goes into the customer's history, like a line on the Excel card.
+      const invoice = await tx.invoice.findUnique({ where: { serviceRequestId: id }, select: { status: true, total: true } });
+      const lines = [
+        `${r.kind === 'INSTALLATION' ? 'تم التركيب' : 'تمت الزيارة'} (${r.number})`,
+        stages.length ? `تم تغيير: ${stages.map(stageName).join(' + ')}` : '',
+        dto.tdsIn != null || dto.tdsOut != null ? `الأملاح: داخل ${dto.tdsIn ?? '—'} / خارج ${dto.tdsOut ?? '—'}` : '',
+        dto.notes?.trim() ?? '',
+      ].filter(Boolean);
+      await tx.customerActivity.create({
+        data: {
+          customerId: r.customerId, deviceId: r.deviceId, occurredAt: now, serviceRequestId: id,
+          kind: r.kind === 'INSTALLATION' ? 'INSTALLATION' : r.kind === 'FAULT_REPORT' ? 'COMPLAINT' : 'MAINTENANCE',
+          text: lines.join('\n'), amount: invoice?.status === 'ISSUED' ? invoice.total : null,
+          staffName: techName.slice(0, 80), createdById: userId,
+        },
+      });
+      if (installments) {
+        await tx.customerActivity.create({
+          data: {
+            customerId: r.customerId, deviceId: r.deviceId, occurredAt: now, serviceRequestId: id, kind: 'COLLECTION',
+            text: `تحصيل أقساط مع الزيارة ${r.number} (قسط ${installments.seqs.join('، ')}) — المتبقي ${installments.remaining} ج.م`,
+            amount: installments.amount, staffName: techName.slice(0, 80), createdById: userId,
+          },
         });
       }
-      return { id, status: 'COMPLETED' as const, nextMaintenanceAt };
+      return { id, status: 'COMPLETED' as const, nextMaintenanceAt, membraneAlert, installments };
     });
   }
 

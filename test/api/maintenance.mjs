@@ -44,7 +44,7 @@ detail = await call(A, 'GET', `/customers/${cust.id}`);
 d = detail.devices.find((x) => x.id === dev.id);
 check('second change replaces the cartridge (still one active)', d.cartridges.length === 1, `active=${d.cartridges.length}`);
 
-const due = await call(A, 'GET', '/maintenance/due?days=70&pageSize=100');
+const due = await call(A, 'GET', `/maintenance/due?days=70&pageSize=100&search=${encodeURIComponent(cust.phone)}`);
 check('device appears in due list', due.items.some((x) => x.id === dev.id));
 const rep = await call(A, 'GET', '/reports/summary');
 const t = rep.technicians.find((x) => x.technicianId === tech.id);

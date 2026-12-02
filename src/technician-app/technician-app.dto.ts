@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Min, ValidateNested,
+  ArrayMaxSize, IsArray, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min, ValidateNested,
 } from 'class-validator';
 import { PaymentMethod } from '@prisma/client';
 import { LineDto } from '../inventory/inventory.dto.js';
@@ -48,6 +48,22 @@ export class IssueInvoiceDto {
 export class CompleteTaskDto {
   @ApiPropertyOptional() @IsOptional() @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({ description: 'Salt reading (TDS, ppm) of the water going in' })
+  @IsOptional() @IsInt() @Min(0) @Max(10000)
+  tdsIn?: number;
+
+  @ApiPropertyOptional({ description: 'Salt reading (TDS, ppm) of the filtered water' })
+  @IsOptional() @IsInt() @Min(0) @Max(10000)
+  tdsOut?: number;
+
+  @ApiPropertyOptional({ type: [Number], description: 'Stages changed on this visit (0 = periodic maintenance kit, 1–8, 4 = membrane)' })
+  @IsOptional() @IsArray() @ArrayMaxSize(9) @IsInt({ each: true }) @Min(0, { each: true }) @Max(8, { each: true })
+  stagesChanged?: number[];
+
+  @ApiPropertyOptional({ description: 'Cash collected for the device installments on this visit' })
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+  installmentCollected?: number;
 }
 
 export class SubmitHandoverDto {

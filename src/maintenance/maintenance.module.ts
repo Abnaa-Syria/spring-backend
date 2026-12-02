@@ -2,10 +2,11 @@ import { Controller, Get, HttpCode, Injectable, Logger, Module, Post, Query } fr
 import { Cron } from '@nestjs/schedule';
 import { ApiBearerAuth, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { RequirePermissions } from '../common/auth.decorators.js';
 import { PageQuery, toPage } from '../common/pagination.js';
 import { notify } from '../notifications/notifications.js';
+import { customerSearchWhere } from '../customers/customers.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { setting } from './schedule.js';
 
@@ -16,6 +17,9 @@ class DueQuery extends PageQuery {
   @ApiPropertyOptional({ default: 14, description: 'Devices due within this many days (overdue included)' })
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365)
   days = 14;
+
+  @ApiPropertyOptional({ description: 'Customer name / phone / card number' }) @IsOptional() @IsString()
+  search?: string;
 }
 
 @Injectable()
@@ -59,7 +63,11 @@ export class MaintenanceService {
   /** Office call list: devices due (or overdue) for maintenance, with any open request. */
   async due(q: DueQuery) {
     const until = new Date(startOfDay(new Date()).getTime() + (q.days + 1) * DAY);
-    const where = { status: 'ACTIVE' as const, nextMaintenanceAt: { lt: until } };
+    const where = {
+      status: 'ACTIVE' as const,
+      nextMaintenanceAt: { lt: until },
+      ...(q.search?.trim() && { customer: customerSearchWhere(q.search) }),
+    };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.customerDevice.findMany({
         where,

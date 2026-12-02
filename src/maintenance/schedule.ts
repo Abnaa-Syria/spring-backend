@@ -12,6 +12,8 @@ export const MAINTENANCE_DEFAULTS = {
   'maintenance.reminderDays': 7,
   /** Main-warehouse quantity at or below which a product counts as low stock. */
   'inventory.lowStockThreshold': 5,
+  /** Salt reading (TDS, ppm) of the water OUT of the filter at or above which the membrane needs changing. 0 = off. */
+  'maintenance.membraneTdsAlert': 100,
 } as const;
 
 export async function setting(tx: Tx, key: keyof typeof MAINTENANCE_DEFAULTS): Promise<number> {
@@ -22,14 +24,15 @@ export async function setting(tx: Tx, key: keyof typeof MAINTENANCE_DEFAULTS): P
 
 /**
  * After a visit is closed on a device:
- *  - every cartridge sold on the visit invoice replaces the same cartridge already in the device
- *    (or is added as a new stage) with its next change date = today + the product's change interval;
+ *  - every cartridge sold on the visit invoice, and every stage the technician marked as changed, replaces the
+ *    cartridge already in that stage (or is added as a new stage) with its next change date = today + its interval;
  *  - the device's next maintenance = earliest of (today + maintenance interval, earliest cartridge due).
+ * A cartridge product with a `stage` goes into that stage; one without replaces the same product.
  * Returns the new next-maintenance date.
  */
 export async function scheduleAfterVisit(
   tx: Tx,
-  args: { deviceId: number; serviceRequestId: number; maintenanceRecordId: number; performedAt: Date },
+  args: { deviceId: number; serviceRequestId: number; maintenanceRecordId: number; performedAt: Date; stagesChanged?: number[] },
 ) {
   const { deviceId, maintenanceRecordId, performedAt } = args;
   const invoice = await tx.invoice.findUnique({
@@ -39,18 +42,31 @@ export async function scheduleAfterVisit(
   const cartridges = (invoice?.status === 'ISSUED' ? invoice.items : [])
     .filter((i) => i.product?.type === 'CARTRIDGE')
     .map((i) => i.product!);
+  // Stages marked without a matching cartridge on the invoice use the stage's catalog product.
+  const invoiced = new Set(cartridges.map((p) => p.stage).filter((s) => s != null));
+  const marked = [...new Set(args.stagesChanged ?? [])].filter((s) => !invoiced.has(s));
+  if (marked.length) {
+    const stageProducts = await tx.product.findMany({
+      where: { type: 'CARTRIDGE', stage: { in: marked } },
+      orderBy: [{ isActive: 'desc' }, { id: 'asc' }],
+    });
+    for (const s of marked) {
+      const p = stageProducts.find((x) => x.stage === s);
+      if (p) cartridges.push(p);
+    }
+  }
 
   const active = await tx.deviceCartridge.findMany({ where: { deviceId, removedAt: null }, orderBy: { stage: 'asc' } });
   let nextStage = active.reduce((m, c) => Math.max(m, c.stage), 0) + 1;
 
   for (const product of cartridges) {
-    const current = active.find((c) => c.productId === product.id);
+    const current = active.find((c) => (product.stage != null ? c.stage === product.stage : c.productId === product.id));
     if (current) await tx.deviceCartridge.update({ where: { id: current.id }, data: { removedAt: performedAt } });
     await tx.deviceCartridge.create({
       data: {
         deviceId,
         productId: product.id,
-        stage: current?.stage ?? nextStage++,
+        stage: product.stage ?? current?.stage ?? nextStage++,
         installedAt: performedAt,
         nextDueAt: product.replacementIntervalDays ? new Date(performedAt.getTime() + product.replacementIntervalDays * DAY) : null,
         maintenanceRecordId,

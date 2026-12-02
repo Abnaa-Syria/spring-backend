@@ -88,6 +88,10 @@ export class CreateProductDto {
   @IsOptional() @IsInt() @Min(1)
   replacementIntervalDays?: number;
 
+  @ApiPropertyOptional({ description: 'Cartridges: filter stage it fits (0 = periodic maintenance kit, 1–8, 4 = membrane)' })
+  @IsOptional() @IsInt() @Min(0) @Max(8)
+  stage?: number;
+
   @ApiPropertyOptional() @IsOptional() @IsBoolean()
   isActive?: boolean;
 
